@@ -93,7 +93,13 @@
       "landlord": "המשכיר",
       "renter": "השוכר",
       "other": "אחר"
-    }
+    },
+    "contractFile": "חוזה אספקה",
+    "addContract": "צירוף חוזה אספקה (קובץ)",
+    "replaceContract": "החלפת חוזה האספקה",
+    "contractHint": "PDF או תמונה, עד 5MB. הקובץ פרטי ונראה למשכיר בלבד.",
+    "fileTooBig": "הקובץ גדול מדי (עד 5MB).",
+    "fileFailed": "לא הצלחנו להעלות או לפתוח את הקובץ. נסו שוב."
   },
   "readings": {
     "photo": "צילום המונה",

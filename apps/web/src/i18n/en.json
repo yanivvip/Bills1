@@ -93,7 +93,13 @@
       "landlord": "Landlord",
       "renter": "Renter",
       "other": "Other"
-    }
+    },
+    "contractFile": "Supply contract",
+    "addContract": "Attach the supply contract (file)",
+    "replaceContract": "Replace the supply contract",
+    "contractHint": "PDF or picture, up to 5MB. The file is private and visible to the landlord only.",
+    "fileTooBig": "The file is too large (up to 5MB).",
+    "fileFailed": "We could not upload or open the file. Try again."
   },
   "readings": {
     "photo": "Photo of the meter",

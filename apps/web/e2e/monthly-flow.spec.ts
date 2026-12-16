@@ -41,6 +41,17 @@ test('landlord sets up an organization, property, unit, contract and meters', as
   await page.getByRole('button', { name: he.meters.add }).click();
   await expect(page.getByText('Apt 1 electricity')).toBeVisible();
 
+  // meter details: a number, an owner and the supply contract as a file
+  const row = page.getByTestId('meter-row').filter({ hasText: 'Apt 1 electricity' });
+  await row.getByRole('button', { name: he.meters.details }).click();
+  await row.getByLabel(he.meters.number).fill('55-1234');
+  await row.getByLabel(he.meters.ownerLabel).selectOption('utility');
+  await row.getByRole('button', { name: he.common.save }).click();
+  await expect(page.getByText('55-1234')).toBeVisible();
+  await row.getByRole('button', { name: he.meters.details }).click();
+  await row.locator('input[type=file]').setInputFiles({ name: 'contract.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+  await expect(page.getByRole('button', { name: /contract\.pdf/ })).toBeVisible();
+
   // contract with a renter
   await page.getByRole('link', { name: /Apt 1/ }).click();
   await page.getByPlaceholder(he.landlord.renterEmails).fill(renter);

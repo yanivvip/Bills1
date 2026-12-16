@@ -8,12 +8,25 @@ import { execSync } from 'node:child_process';
 const sha = (process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || (() => { try { return execSync('git rev-parse HEAD').toString(); } catch { return 'local'; } })()).slice(0, 7);
 const builtAt = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
+// Start downloading the two fonts the first screen needs (regular and semibold, Hebrew and Latin) as soon as the page loads.
+const preloadFonts = () => ({
+  name: 'preload-fonts',
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler(_html: string, ctx: { bundle?: Record<string, { fileName: string }> }) {
+      const files = Object.values(ctx.bundle ?? {}).map((b) => b.fileName).filter((f) => /rubik-(hebrew|latin)-(400|600)-normal-.*\.woff2$/.test(f));
+      return files.map((href) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: `/${href}` }, injectTo: 'head' as const }));
+    },
+  },
+});
+
 export default defineConfig({
   define: { __BUILD_TIME__: JSON.stringify(builtAt), __BUILD_SHA__: JSON.stringify(sha) },
   server: { port: 5174, strictPort: true },
   plugins: [
     react(),
     tailwindcss(),
+    preloadFonts(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'favicon.svg', 'brand/*.svg'],

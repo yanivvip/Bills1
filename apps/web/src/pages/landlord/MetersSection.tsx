@@ -12,6 +12,8 @@ interface Meter {
   unit_id: string | null;
   meter_number?: string | null;
   owner?: string | null;
+  contract_path?: string | null;
+  contract_name?: string | null;
 }
 
 const OWNERS = ['utility', 'landlord', 'renter', 'other'] as const;
@@ -31,7 +33,7 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
   const [removing, setRemoving] = useState<Meter | null>(null);
 
   const load = async () => {
-    let res: { data: unknown; error: unknown } = await supabase.from('meters').select('id,kind,name,unit_id,meter_number,owner').eq('property_id', propertyId).order('created_at');
+    let res: { data: unknown; error: unknown } = await supabase.from('meters').select('id,kind,name,unit_id,meter_number,owner,contract_path,contract_name').eq('property_id', propertyId).order('created_at');
     // before the meter-details columns exist the list still loads
     if (res.error) res = await supabase.from('meters').select('id,kind,name,unit_id').eq('property_id', propertyId).order('created_at');
     setMeters((res.data as Meter[]) ?? []);
@@ -71,6 +73,40 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
     }
   };
 
+  // the supply contract: a PDF or a picture, kept privately next to the meter
+  const [uploading, setUploading] = useState(false);
+  const uploadContract = async (m: Meter, file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return setError(t('meters.fileTooBig'));
+    setUploading(true);
+    setError('');
+    const safe = file.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'contract';
+    const path = `${orgId}/${m.id}/${Date.now()}-${safe}`;
+    const up = await supabase.storage.from('meter-docs').upload(path, file, { contentType: file.type });
+    if (up.error) {
+      setUploading(false);
+      return setError(t('meters.fileFailed'));
+    }
+    const { error: err } = await supabase.from('meters').update({ contract_path: path, contract_name: file.name.slice(0, 200) }).eq('id', m.id);
+    if (!err && m.contract_path) await supabase.storage.from('meter-docs').remove([m.contract_path]);
+    setUploading(false);
+    if (err) return setError(t('meters.fileFailed'));
+    flashSaved();
+    await load();
+  };
+  const openContract = async (m: Meter) => {
+    if (!m.contract_path) return;
+    const { data } = await supabase.storage.from('meter-docs').createSignedUrl(m.contract_path, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener');
+    else setError(t('meters.fileFailed'));
+  };
+  const removeContract = async (m: Meter) => {
+    if (!m.contract_path) return;
+    await supabase.storage.from('meter-docs').remove([m.contract_path]);
+    await supabase.from('meters').update({ contract_path: null, contract_name: null }).eq('id', m.id);
+    await load();
+  };
+
   const remove = async (m: Meter) => {
     setRemoving(null);
     const { error } = await supabase.from('meters').delete().eq('id', m.id);
@@ -91,7 +127,7 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
       {error && <p className="text-sm text-danger">{error}</p>}
       {meters && meters.length === 0 && <p className="text-sm text-muted">{t('meters.none')}</p>}
       {meters?.map((m) => (
-        <div key={m.id} className="flex flex-col gap-2 rounded-xl border border-line bg-card px-3 py-2">
+        <div key={m.id} data-testid="meter-row" className="flex flex-col gap-2 rounded-xl border border-line bg-card px-3 py-2">
           <div className="flex items-center justify-between gap-2">
             <span>
               {m.kind === 'electricity' ? '⚡' : '💧'} {m.name}
@@ -106,6 +142,12 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
               </button>
             </span>
           </div>
+          {m.contract_path && (
+            <p className="flex items-center gap-3 text-sm">
+              <button type="button" className="text-primary-dark underline" onClick={() => void openContract(m)}>📎 {m.contract_name || t('meters.contractFile')}</button>
+              <button type="button" className="text-danger" onClick={() => void removeContract(m)}>{t('landlord.remove')}</button>
+            </p>
+          )}
           {(m.meter_number || m.owner) && editing !== m.id && (
             <p className="text-sm text-muted">
               {m.meter_number && <span>{t('meters.numberShort')} <bdi>{m.meter_number}</bdi></span>}
@@ -121,6 +163,11 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
                 {OWNERS.map((o) => <option key={o} value={o}>{t(`meters.owner.${o}`)}</option>)}
               </select>
               <button type="button" className={primary} onClick={() => void saveDetails(m)}>{t('common.save')}</button>
+              <label className="flex w-full flex-col gap-1 text-sm text-ink-2">
+                {m.contract_path ? t('meters.replaceContract') : t('meters.addContract')}
+                <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={uploading} onChange={(e) => { void uploadContract(m, e.target.files?.[0]); e.target.value = ''; }} className="text-sm" />
+                <span className="text-xs text-muted">{t('meters.contractHint')}</span>
+              </label>
             </div>
           )}
         </div>

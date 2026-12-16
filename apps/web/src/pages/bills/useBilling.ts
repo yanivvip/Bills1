@@ -157,7 +157,7 @@ export function useBilling(propertyId: string | undefined, period: string) {
   const taxDue = tariff ? isDueMonth(Number(tariff.property_tax_every) === 2 ? 2 : 1, tariff.property_tax_anchor, period) : false;
 
   const { input, result, own } = useMemo(() => {
-    if (!tariff) return { input: null, result: null as BillResult | null, own: null as number | null };
+    if (!tariff) return { input: null, result: null as BillResult | null, own: null as { total: number; lines: BillLine[] } | null };
     const prev = shiftMonth(period, -1);
     const read = (meterId: string) => {
       const cur = readings.find((x) => x.meter_id === meterId && x.period === period);
@@ -188,11 +188,14 @@ export function useBilling(propertyId: string | undefined, period: string) {
     };
     // what the landlord's own household uses, priced like a renter's (the difference between the main meter and the units)
     const ownUnit = inp.units.find((u) => u.residual && !u.billed);
-    let own: number | null = null;
+    let own: { total: number; lines: BillLine[] } | null = null;
     if (ownUnit) {
       const hypothetical = computeBills({ ...inp, units: inp.units.map((u) => (u === ownUnit ? { ...u, billed: true, waterQuota: ownQuota ? u.waterQuota : 0 } : u)) });
       const b = hypothetical.bills.find((x) => x.unitId === ownUnit.id);
-      if (b) own = b.lines.filter((l) => l.type === 'electricity' || l.type === 'waterA' || l.type === 'waterB').reduce((s, l) => s + l.amount, 0);
+      if (b) {
+        const lines = b.lines.filter((l) => l.type === 'electricity' || l.type === 'waterA' || l.type === 'waterB');
+        own = { total: lines.reduce((s, l) => s + l.amount, 0), lines };
+      }
     }
     return { input: inp, result: computeBills(inp), own };
   }, [tariff, units, meters, readings, charges, period, taxDue, sewage, ownQuota]);

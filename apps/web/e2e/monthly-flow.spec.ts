@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { he, signIn, signOut, signUp, uniqueEmail } from './helpers';
+import { createPropertyViaApi, he, signIn, signOut, signUp, uniqueEmail } from './helpers';
 
 // One story, step by step: a landlord sets up a property, the renter reports a reading,
 // the landlord sees it. The steps share state, so they run in order.
@@ -20,13 +20,11 @@ test('landlord sets up an organization, property, unit, contract and meters', as
   // brand-new users create their organization
   await page.getByPlaceholder(he.home.orgName).fill('E2E Landlord');
   await page.getByRole('button', { name: he.home.createOrg }).click();
-  await expect(page.getByText(/E2E Landlord/)).toBeVisible();
+  await expect(page).toHaveURL(/\/property\/new/); // straight on to registering the first property
 
-  // property (added in the Property tab)
-  await page.getByRole('link', { name: he.nav.property, exact: true }).click();
-  await page.getByRole('button', { name: he.landlord.addProperty }).click();
-  await page.getByPlaceholder(he.landlord.propertyName).fill('Dizengoff 10');
-  await page.getByRole('button', { name: he.common.save }).click();
+  // the property and its unit (the wizard has its own test below)
+  await createPropertyViaApi(landlord, 'Dizengoff 10', 'Apt 1');
+  await page.goto('/property');
   await page.getByRole('link', { name: he.landlord.tariffsAndMeters }).click();
 
   // main (building) water meter
@@ -35,11 +33,6 @@ test('landlord sets up an organization, property, unit, contract and meters', as
   await page.getByPlaceholder(he.meters.namePlaceholder).fill('Building water');
   await page.getByRole('button', { name: he.meters.add }).click();
   await expect(page.getByText('Building water')).toBeVisible();
-
-  // unit
-  await page.getByRole('button', { name: he.landlord.addUnit }).click();
-  await page.getByPlaceholder(he.landlord.unitName).fill('Apt 1');
-  await page.locator('form').filter({ has: page.getByPlaceholder(he.landlord.unitName) }).getByRole('button', { name: he.common.save }).click();
 
   // unit electricity meter (meters are managed on the property page only)
   await meterForm.getByRole('combobox').nth(0).selectOption({ label: 'Apt 1' });
@@ -112,7 +105,7 @@ test('the landlord sets tariffs, approves the month and marks it paid', async ({
   // the opening (previous month) reading of the unit meter
   await page.getByRole('link', { name: he.nav.readings }).click();
   await page.getByRole('tab', { name: /Apt 1/ }).click();
-  await page.getByLabel('previous month').click();
+  await page.getByLabel(he.nav.prevMonth).click();
   const meterForm = page.locator('form', { hasText: 'Apt 1 electricity' });
   await meterForm.locator('input[type=number]').fill('1000');
   await meterForm.getByRole('button', { name: he.common.save }).click();
@@ -168,8 +161,8 @@ test('the landlord sets tariffs, approves the month and marks it paid', async ({
   await expect(page.getByLabel(`${he.bills.sewageQty} Apt 1`)).toHaveCount(0); // not a property-tax month
 
   // approve, then mark paid
-  page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: he.bills.approve }).click();
+  await page.getByRole('dialog').getByRole('button', { name: he.bills.approve }).click(); // the confirmation
   await expect(page.getByText(`✓ ${he.bills.approved}`)).toBeVisible();
   // supplier reconciliation: billed to the renter 160 + 90 = 250, the supplier charged 300
   await page.getByLabel(`${he.bills.supplierAmount} ${he.meters.electricity}`).fill('300');
@@ -265,8 +258,8 @@ test('the landlord replaces the tenant; the old renter keeps the bills but canno
   await expect(page.getByText(`✓ ${he.replace.allPaid}`)).toBeVisible();
 
   await page.getByLabel(he.replace.newRenters).fill(newRenter);
-  page.on('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: he.replace.submit }).click();
+  await page.getByRole('dialog').getByRole('button', { name: he.replace.submit }).click(); // the confirmation
   await expect(page.getByText(newRenter)).toBeVisible();
   await expect(page.getByText(he.landlord.pending)).toBeVisible();
 });
@@ -290,10 +283,8 @@ test('a new landlord sets up a whole property in one scroll', async ({ page }) =
   await signUp(page, wizardLandlord);
   await page.getByPlaceholder(he.home.orgName).fill('Wizard Landlord');
   await page.getByRole('button', { name: he.home.createOrg }).click();
-  await expect(page.getByText(/Wizard Landlord/)).toBeVisible();
 
-  // the home page invites to set up the first property
-  await page.getByRole('link', { name: he.landlordHome.firstProperty }).click();
+  // creating the organization leads straight on to registering the first property
   await expect(page.getByRole('heading', { name: he.onboarding.title })).toBeVisible();
 
   // nothing is allowed until the property and the unit have names
@@ -334,10 +325,9 @@ test('a renter phone entered in the wizard shows on the unit page and can be cha
 
 test('the header switches between properties and the pages follow', async ({ page }) => {
   await signIn(page, wizardLandlord);
+  await createPropertyViaApi(wizardLandlord, 'Second 7', 'Apt S');
+  await page.reload();
   await page.getByRole('link', { name: he.nav.property, exact: true }).click();
-  await page.getByRole('button', { name: he.landlord.addProperty }).click();
-  await page.getByPlaceholder(he.landlord.propertyName).fill('Second 7');
-  await page.getByRole('button', { name: he.common.save }).click();
 
   const switcher = page.getByLabel(he.landlord.properties);
   await expect(switcher).toBeVisible();
@@ -443,7 +433,7 @@ test('photos older than the retention are removed', async ({ page }) => {
 
   await page.goto('/readings');
   await page.getByRole('tab', { name: /Apt W/ }).click();
-  for (let i = 0; i < 8; i++) await page.getByLabel('previous month').click();
+  for (let i = 0; i < 8; i++) await page.getByLabel(he.nav.prevMonth).click();
   const card = page.locator('form', { hasText: 'Apt W' }).first();
   const jpeg = await page.evaluate(async () => {
     const c = document.createElement('canvas');
@@ -466,7 +456,7 @@ test('photos older than the retention are removed', async ({ page }) => {
   await page.evaluate(() => localStorage.removeItem('bills.photoPurge'));
   await page.reload();
   await page.getByRole('tab', { name: /Apt W/ }).click();
-  for (let i = 0; i < 8; i++) await page.getByLabel('previous month').click();
+  for (let i = 0; i < 8; i++) await page.getByLabel(he.nav.prevMonth).click();
   await expect(page.locator('form', { hasText: 'Apt W' }).first().getByText(`✓ ${he.readings.submitted}`)).toBeVisible();
   await expect(page.locator('form', { hasText: 'Apt W' }).first().getByRole('button', { name: he.readings.viewPhoto })).toHaveCount(0);
 });
@@ -476,7 +466,6 @@ test('the landlord’s own house shows its cost on the bills page', async ({ pag
   await signUp(page, owner);
   await page.getByPlaceholder(he.home.orgName).fill('Own House Org');
   await page.getByRole('button', { name: he.home.createOrg }).click();
-  await page.getByRole('link', { name: he.landlordHome.firstProperty }).click();
 
   await page.getByLabel(he.onboarding.propertyName).fill('Own 1');
   await page.getByRole('radio', { name: he.onboarding.livesHere }).click();

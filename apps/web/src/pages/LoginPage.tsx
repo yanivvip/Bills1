@@ -51,9 +51,12 @@ export default function LoginPage() {
     setInfo(null);
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('auth.badEmail'));
     setBusy(true);
-    await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset` });
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset` });
     setBusy(false);
-    // the same answer whether or not the address has an account
+    if (err) {
+      // a missing account is not reported (same answer either way); a failure to send is
+      return setError(err.status === 429 || /rate.?limit/i.test(err.message) ? t('auth.resetLimit') : t('auth.resetFailed'));
+    }
     setInfo(t('auth.resetSent'));
   };
 

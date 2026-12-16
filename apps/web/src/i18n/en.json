@@ -42,7 +42,9 @@
     "account": "Account",
     "signedInAs": "Signed in as",
     "changePassword": "Change password",
-    "changePasswordSent": "We emailed you a link to choose a new password"
+    "changePasswordSent": "We emailed you a link to choose a new password",
+    "resetLimit": "Too many emails were sent. Try again in an hour.",
+    "resetFailed": "We could not send the email. Try again later."
   },
   "nav": {
     "label": "Main navigation",

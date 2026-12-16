@@ -1,3 +1,4 @@
+import { flashSaved } from '../../lib/savedToast';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabase';
@@ -65,6 +66,7 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
     setError(error ? t('errors.generic') : '');
     if (!error) {
       setEditing(null);
+      flashSaved();
       await load();
     }
   };

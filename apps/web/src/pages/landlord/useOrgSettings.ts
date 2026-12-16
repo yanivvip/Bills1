@@ -1,3 +1,4 @@
+import { flashSaved } from '../../lib/savedToast';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
@@ -36,6 +37,7 @@ export function useOrgSettings(orgId: string) {
       setSettings(next);
       const { error: err } = await supabase.from('org_settings').upsert({ org_id: orgId, ...next, updated_at: new Date().toISOString() });
       setError(err?.message ?? '');
+      if (!err) flashSaved();
     },
     [orgId, settings],
   );

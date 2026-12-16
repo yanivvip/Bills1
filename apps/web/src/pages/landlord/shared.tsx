@@ -1,3 +1,4 @@
+import { flashSaved } from '../../lib/savedToast';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -44,7 +45,10 @@ export function useWriter(reload: () => Promise<void>) {
   const run: Run = async (op) => {
     const { error } = await op;
     setError(friendlyError(error?.message, t));
-    if (!error) await reload();
+    if (!error) {
+      flashSaved();
+      await reload();
+    }
     return !error;
   };
   return { error, run };

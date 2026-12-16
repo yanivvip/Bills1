@@ -103,7 +103,7 @@ function Shell() {
   };
   const subPage = pathname.startsWith('/alerts') || pathname.startsWith('/bill/') || pathname.startsWith('/property/new');
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
+    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col lg:max-w-4xl">
       {role?.kind === 'landlord' && role.impersonation && (
         <div className="flex items-center justify-between gap-3 bg-amber-soft px-[18px] py-2 text-[13px] text-amber-dark print:hidden">
           <span>{t(role.impersonation.mode === 'full' ? 'admin.workingAsFull' : 'admin.workingAsRead', { org: role.impersonation.orgName })}</span>

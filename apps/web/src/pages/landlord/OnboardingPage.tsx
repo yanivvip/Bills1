@@ -336,7 +336,7 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
           </div>
           <div className="flex flex-col gap-2">
             {units.map((u, i) => (
-              <div key={i} className="grid grid-cols-[1fr_8rem] items-end gap-2">
+              <div key={i} className="grid grid-cols-[1fr_8rem] items-end gap-3 border-t border-line pt-2 first:border-t-0 first:pt-0">
                 <span className="text-sm text-ink-2">{u.name || t('onboarding.unitN', { n: i + 1 })}</span>
                 {field(t('unitBilling.waterQuota'), u.quota, (v) => patchUnit(i, { quota: v }), { numeric: true })}
               </div>

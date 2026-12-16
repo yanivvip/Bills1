@@ -39,6 +39,8 @@ export default function TariffSection({ orgId, propertyId }: { orgId: string; pr
   const [taxEvery, setTaxEvery] = useState<1 | 2>(1);
   const [taxAnchor, setTaxAnchor] = useState(''); // YYYY-MM
   const [layout, setLayout] = useState<Layouts>({ electricity: { mode: 'main_sub', difference: 'landlord', split: 'heads' }, water: { mode: 'main_sub', difference: 'landlord', split: 'heads' } });
+  const [ownQuota, setOwnQuota] = useState(false);
+  const [hasHouse, setHasHouse] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [state, setState] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [error, setError] = useState('');
@@ -67,6 +69,11 @@ export default function TariffSection({ orgId, propertyId }: { orgId: string; pr
         setTaxEvery(Number(r.property_tax_every) === 2 ? 2 : 1);
         setTaxAnchor(r.property_tax_anchor?.slice(0, 7) ?? '');
       });
+  }, [propertyId]);
+
+  useEffect(() => {
+    void supabase.from('tariffs').select('own_house_water_quota').eq('property_id', propertyId).maybeSingle().then(({ data }) => setOwnQuota(Boolean((data as { own_house_water_quota?: boolean } | null)?.own_house_water_quota)));
+    void supabase.from('units').select('id').eq('property_id', propertyId).eq('is_residual', true).limit(1).then(({ data }) => setHasHouse((data ?? []).length > 0));
   }, [propertyId]);
 
   const touch = () => setState('idle');
@@ -107,8 +114,14 @@ export default function TariffSection({ orgId, propertyId }: { orgId: string; pr
       property_tax_anchor: taxEvery === 2 ? `${taxAnchor}-01` : null,
       updated_at: new Date().toISOString(),
     });
-    setError(error?.message ?? '');
-    setState(error ? 'failed' : 'saved');
+    let failure = error?.message ?? '';
+    if (!error) {
+      const q = await supabase.from('tariffs').update({ own_house_water_quota: ownQuota }).eq('property_id', propertyId);
+      // the option needs the database column; without it everything else was still saved
+      if (q.error && ownQuota) failure = q.error.message;
+    }
+    setError(failure);
+    setState(failure ? 'failed' : 'saved');
   };
 
   const field = (k: keyof typeof f, label: string) => (
@@ -192,6 +205,15 @@ export default function TariffSection({ orgId, propertyId }: { orgId: string; pr
         {scopeSelect(t('tariff.waterFixedScope'), waterScope, setWaterScope)}
         {field('sewage', t('tariff.sewageRate'))}
         <span />
+        {hasHouse && (
+          <label className="col-span-2 flex items-start gap-2 text-sm text-ink-2">
+            <input type="checkbox" className="mt-1" checked={ownQuota} onChange={(e) => { setOwnQuota(e.target.checked); touch(); }} />
+            <span>
+              {t('tariff.ownHouseQuota')}
+              <span className="block text-xs text-muted">{t('tariff.ownHouseQuotaHint')}</span>
+            </span>
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t('tariff.propertyTaxEvery')}
           <select value={taxEvery} onChange={(e) => { setTaxEvery(e.target.value === '2' ? 2 : 1); touch(); }} className={input}>

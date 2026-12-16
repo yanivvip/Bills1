@@ -285,7 +285,9 @@
       "units": "Between the rented units",
       "all": "Between everyone (incl. my home)",
       "landlord": "Me alone"
-    }
+    },
+    "ownHouseQuota": "Discounted water quota for the main house too",
+    "ownHouseQuotaHint": "Default: no. The main house is not billed; the amount shown for it on the bills page is for information. When ticked, its water is priced with the quota set for it."
   },
   "unitBilling": {
     "title": "Billing settings for this unit",

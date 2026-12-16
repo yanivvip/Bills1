@@ -100,10 +100,11 @@ export function useBilling(propertyId: string | undefined, period: string) {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [supplier, setSupplier] = useState<SupplierAmounts>({});
   const [sewage, setSewage] = useState<Record<string, number>>({});
+  const [ownQuota, setOwnQuota] = useState(false);
 
   const load = useCallback(async () => {
     if (!propertyId) return;
-    const [t, u, m, r, c, b, sb, sw, mf] = await Promise.all([
+    const [t, u, m, r, c, b, sb, sw, mf, oq] = await Promise.all([
       supabase.from('tariffs').select(TARIFF_COLUMNS).eq('property_id', propertyId).maybeSingle(),
       supabase.from('units').select('id,name,community_fee_agorot,water_quota,is_residual,property_tax_agorot,occupants,electricity_percent,water_percent,contracts(id,status)').eq('property_id', propertyId).order('created_at'),
       supabase.from('meters').select('id,unit_id,kind').eq('property_id', propertyId),
@@ -114,7 +115,10 @@ export function useBilling(propertyId: string | undefined, period: string) {
       supabase.from('sewage_entries').select('unit_id,qty').eq('property_id', propertyId).eq('period', period),
       // the standing charges of the latest month up to this one (they hold until they are changed again)
       supabase.from('monthly_fixed').select('electricity_fixed,water_fixed').eq('property_id', propertyId).lte('period', period).order('period', { ascending: false }).limit(1),
+      // a separate query so the page still loads before this column exists
+      supabase.from('tariffs').select('own_house_water_quota').eq('property_id', propertyId).maybeSingle(),
     ]);
+    setOwnQuota(Boolean((oq.data as { own_house_water_quota?: boolean } | null)?.own_house_water_quota));
     const err = [t, u, m, r, c, b].find((x) => x.error)?.error;
     setError(err?.message ?? '');
     const fixed = ((mf.data ?? []) as { electricity_fixed: number; water_fixed: number }[])[0];
@@ -186,12 +190,12 @@ export function useBilling(propertyId: string | undefined, period: string) {
     const ownUnit = inp.units.find((u) => u.residual && !u.billed);
     let own: number | null = null;
     if (ownUnit) {
-      const hypothetical = computeBills({ ...inp, units: inp.units.map((u) => (u === ownUnit ? { ...u, billed: true } : u)) });
+      const hypothetical = computeBills({ ...inp, units: inp.units.map((u) => (u === ownUnit ? { ...u, billed: true, waterQuota: ownQuota ? u.waterQuota : 0 } : u)) });
       const b = hypothetical.bills.find((x) => x.unitId === ownUnit.id);
       if (b) own = b.lines.filter((l) => l.type === 'electricity' || l.type === 'waterA' || l.type === 'waterB').reduce((s, l) => s + l.amount, 0);
     }
     return { input: inp, result: computeBills(inp), own };
-  }, [tariff, units, meters, readings, charges, period, taxDue, sewage]);
+  }, [tariff, units, meters, readings, charges, period, taxDue, sewage, ownQuota]);
 
   return { loaded, error, setError, tariff, taxDue, sewage, units, charges, billing, statements, payments, supplier, input, result, own, reload: load };
 }

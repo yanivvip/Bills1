@@ -81,7 +81,17 @@
     "title": "Meters",
     "building": "Whole property (main meter)",
     "kindLabel": "Meter type",
-    "whereLabel": "Meter location"
+    "whereLabel": "Meter location",
+    "details": "Details",
+    "number": "Meter number",
+    "numberShort": "Meter no.:",
+    "ownerLabel": "Meter owner",
+    "owner": {
+      "utility": "Utility company",
+      "landlord": "Landlord",
+      "renter": "Renter",
+      "other": "Other"
+    }
   },
   "readings": {
     "photo": "Photo of the meter",

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildYear, collections as buildCollections, reconcile, type ReportStatement } from '@bills/engine';
-import { monthLabel, monthStart } from '../../lib/period';
+import { formatDate, monthLabel, monthStart } from '../../lib/period';
 import { supabase } from '../../lib/supabase';
 import { formatMoney } from '../../lib/money';
 import { buildSheets, downloadCsv, downloadXlsx } from '../../lib/exportReport';
 import { card, input, primary } from '../landlord/shared';
+import EmptyProperty from '../../components/EmptyProperty';
 import type { StatementRow } from './useBilling';
 
 interface Prop {
@@ -114,14 +115,15 @@ export default function ReportsPage() {
         </select>
       )}
       <div className="flex items-center justify-between gap-2">
-        <button className="rounded-lg bg-field px-3 py-1.5" onClick={() => setYear(year - 1)} aria-label="previous year">
+        <button className="rounded-lg bg-field px-3 py-1.5" onClick={() => setYear(year - 1)} aria-label={t('report.prevYear')}>
           <span className="inline-block rtl:rotate-180">←</span>
         </button>
         <strong className="text-lg">{year}</strong>
-        <button className="rounded-lg bg-field px-3 py-1.5 disabled:opacity-40" disabled={year >= new Date().getFullYear()} onClick={() => setYear(year + 1)} aria-label="next year">
+        <button className="rounded-lg bg-field px-3 py-1.5 disabled:opacity-40" disabled={year >= new Date().getFullYear()} onClick={() => setYear(year + 1)} aria-label={t('report.nextYear')}>
           <span className="inline-block rtl:rotate-180">→</span>
         </button>
       </div>
+      {properties.length === 0 && <EmptyProperty />}
       {error && <p className="text-sm text-danger">{error}</p>}
       {!rows && propertyId && <p>{t('common.loading')}</p>}
       {rows && reportUnits.length === 0 && <p className="text-muted">{t('report.empty')}</p>}
@@ -137,6 +139,8 @@ export default function ReportsPage() {
             </div>
             {line(`${t('report.electricityTotal')} (${t12.kwh} ${t('bills.kwh')})`, money(t12.electricityTotal))}
             {line(`${t('report.waterTotal')} (${t12.waterM3} ${t('bills.m3')})`, money(t12.waterTotal))}
+            {line(`${t('report.sewage')} (${t12.sewageM3} ${t('bills.m3')})`, money(t12.sewage))}
+            {line(t('report.propertyTax'), money(t12.propertyTax))}
             {line(t('report.community'), money(t12.community))}
             {line(t('report.oneOff'), money(t12.charges))}
             <div className="flex justify-between border-t border-line pt-1 font-bold">
@@ -155,7 +159,7 @@ export default function ReportsPage() {
           {data.coll.debts.map((d, i) => (
             <div key={i} className="flex justify-between gap-3 text-sm text-warn">
               <span>
-                {units.find((u) => u.id === d.unitId)?.name} · {monthLabel(d.period, i18n.language)} · {t('report.ageMonths', { count: d.ageMonths })}
+                {units.find((u) => u.id === d.unitId)?.name} · {monthLabel(d.period, i18n.language)} · {d.ageMonths === 0 ? t('report.ageCurrent') : t('report.ageMonths', { count: d.ageMonths })}
               </span>
               <span dir="ltr">{money(d.total)}</span>
             </div>

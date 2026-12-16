@@ -19,3 +19,10 @@ export const shiftMonth = (period: string, delta: number) => {
 
 export const monthLabel = (period: string, lang: string) =>
   new Date(`${period}T00:00:00`).toLocaleDateString(lang, { month: 'long', year: 'numeric' });
+
+/** A date for display, always day/month/year: '2026-12-01' -> '01/12/2026'. */
+export const formatDate = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+};

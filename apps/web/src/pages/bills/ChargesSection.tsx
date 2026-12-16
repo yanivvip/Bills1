@@ -37,6 +37,7 @@ export function Charges({
   const [amount, setAmount] = useState('');
   const [recurring, setRecurring] = useState(false);
   const [open, setOpen] = useState(false);
+  const [creditOk, setCreditOk] = useState(false);
   const agorot = parseAgorot(amount);
   // the landlord's own household exists when a unit is billed by subtraction and nobody rents it
   const landlordHome = b.units.some((u) => u.is_residual && !u.contracts.some((c) => c.status === 'active'));
@@ -47,7 +48,7 @@ export function Charges({
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (agorot === null || agorot === 0 || !description.trim()) return;
+    if (agorot === null || agorot === 0 || !description.trim() || (agorot < 0 && !creditOk)) return;
     const scope = who === 'units' || who === 'all' ? who : 'unit';
     const ok = await act(
       supabase.from('charges').insert({ org_id: orgId, property_id: propertyId, scope, unit_id: scope === 'unit' ? who : null, recurring, period, description: description.trim(), amount: agorot }),
@@ -55,6 +56,7 @@ export function Charges({
     if (ok) {
       setDescription('');
       setAmount('');
+      setCreditOk(false);
       setOpen(false);
     }
   };
@@ -156,8 +158,15 @@ export function Charges({
             ))}
           </div>
         )}
+        {agorot !== null && agorot < 0 && (
+          <label className="flex items-start gap-2 rounded-xl bg-warn-soft p-3 text-sm text-warn">
+            <input type="checkbox" checked={creditOk} onChange={(e) => setCreditOk(e.target.checked)} className="mt-1 h-4 w-4" />
+            <span>{t('bills.creditConfirm')}</span>
+          </label>
+        )}
+        {amount.trim() !== '' && agorot === null && <p role="alert" className="text-sm text-danger">{t('errors.positive')}</p>}
         <div className="flex-1" />
-        <button disabled={busy || !agorot || !description.trim()} className="h-14 rounded-2xl bg-primary text-[17px] font-medium text-white disabled:opacity-50">
+        <button disabled={busy || !agorot || !description.trim() || (agorot < 0 && !creditOk)} className="h-14 rounded-2xl bg-primary text-[17px] font-medium text-white disabled:opacity-50">
           {t('bills.addCharge')}
         </button>
       </form>

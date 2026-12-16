@@ -11,6 +11,8 @@ export function lineLabel(t: TFunction, l: BillLine): string {
       return `${t('bills.line.waterA')} · ${l.qty} ${t('bills.m3')} × ₪${rateToShekels(l.rate ?? 0)}`;
     case 'waterB':
       return `${t('bills.line.waterB')} · ${l.qty} ${t('bills.m3')} × ₪${rateToShekels(l.rate ?? 0)}`;
+    case 'sewage':
+      return l.qty ? `${t('bills.line.sewage')} · ${l.qty} ${t('bills.m3')} × ₪${rateToShekels(l.rate ?? 0)}` : t('bills.line.sewage');
     case 'charge':
       return l.description ?? t('bills.line.charge');
     default:
@@ -25,6 +27,7 @@ export function lineParts(t: TFunction, l: BillLine): { title: string; sub?: str
       return { title: t('bills.line.electricity'), sub: `${l.qty} ${t('bills.kwh')} × ₪${rateToShekels(l.rate ?? 0)}` };
     case 'waterA':
     case 'waterB':
+    case 'sewage':
       return { title: t(`bills.line.${l.type}`), sub: `${l.qty} ${t('bills.m3')} × ₪${rateToShekels(l.rate ?? 0)}` };
     case 'electricityFixed':
     case 'waterFixed':
@@ -58,10 +61,10 @@ export function explainLine(t: TFunction, l: BillLine, readings?: { electricity?
 }
 
 /** The bill as plain text for WhatsApp. */
-export function billMessage(t: TFunction, opts: { property: string; unit: string; month: string; lines: readonly BillLine[]; total: string; money: (a: number) => string; paidOn: string | null }): string {
+export function billMessage(t: TFunction, opts: { property: string; unit: string; month: string; lines: readonly BillLine[]; total: string; money: (a: number) => string; paidOn: string | null; remaining?: string; paidSoFar?: string }): string {
   const rows = opts.lines.map((l) => `• ${lineLabel(t, l)}: ${opts.money(l.amount)}`);
   const head = t('bills.message.head', { property: opts.property, unit: opts.unit, month: opts.month });
-  const foot = opts.paidOn ? t('bills.message.paid', { total: opts.total, date: opts.paidOn }) : t('bills.message.total', { total: opts.total });
+  const foot = opts.remaining && opts.paidSoFar ? t('bills.message.partial', { total: opts.total, paid: opts.paidSoFar, remaining: opts.remaining }) : opts.paidOn ? t('bills.message.paid', { total: opts.total, date: opts.paidOn }) : t('bills.message.total', { total: opts.total });
   return [head, ...rows, foot].join('\n');
 }
 

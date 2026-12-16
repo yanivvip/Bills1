@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { parseAgorot, parseRate } from '../../lib/money';
 import { today } from '../../lib/period';
 import { input } from './shared';
+import { friendlyError } from '../../lib/errors';
 
 interface UnitDraft {
   name: string;
@@ -79,7 +80,12 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
     if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) out.push(t('onboarding.uniqueUnitNames'));
     if (livesHere && names.some((n) => n.toLowerCase() === t('onboarding.mainHouse').toLowerCase())) out.push(t('onboarding.uniqueUnitNames'));
     for (const u of units) {
-      if (emailsOf(u.emails).some((e) => !/^\S+@\S+\.\S+$/.test(e))) out.push(t('onboarding.badEmail', { unit: u.name || '?' }));
+      const label = u.name.trim() || '?';
+      if (emailsOf(u.emails).some((e) => !/^\S+@\S+\.\S+$/.test(e))) out.push(t('onboarding.badEmail', { unit: label }));
+      if (u.phone.trim() && !/^\+?[\d\s-]{7,15}$/.test(u.phone.trim())) out.push(`${label}: ${t('errors.phone')}`);
+      if (u.rent.trim() && !((parseAgorot(u.rent) ?? -1) >= 0)) out.push(`${label}: ${t('landlord.rent')} – ${t('errors.positive')}`);
+      if (!(Math.floor(num(u.occupants)) >= 1)) out.push(`${label}: ${t('errors.occupants')}`);
+      if (u.end && u.end <= (u.start || today())) out.push(`${label}: ${t('errors.endBeforeStart')}`);
     }
     const money = [t1.fixed, t1.waterFixed, ...units.flatMap((u) => [u.fee, u.tax, u.rent])];
     if (money.some((v) => v.trim() !== '' && parseAgorot(v) === null)) out.push(t('onboarding.badNumber'));
@@ -144,7 +150,7 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
     const { data, error: err } = await supabase.rpc('setup_property', { p_org: orgId, p_setup: setup });
     setBusy(false);
     if (err) {
-      setError(err.message.includes('landlord_cannot_be_renter') ? t('landlord.landlordCannotBeRenter') : err.message.includes('duplicate') ? t('onboarding.uniqueUnitNames') : err.message);
+      setError(err.message.includes('duplicate') ? t('onboarding.uniqueUnitNames') : friendlyError(err.message, t));
       return;
     }
     // the renters' phone numbers (optional): kept next to the e-mail so bills can open WhatsApp on the right number
@@ -242,6 +248,9 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
               setLivesHere(v === 'live');
               if (v === 'one') setCount(1);
               if (v === 'many' && units.length < 2) setCount(2);
+              // a single apartment has just its own meters; a building has a main meter and one per unit
+              const mode: KindLayout['mode'] = v === 'one' ? 'direct' : 'main_sub';
+              setLayout((cur) => ({ electricity: { ...cur.electricity, mode }, water: { ...cur.water, mode } }));
               setUnitTab(0);
             },
           )}
@@ -265,7 +274,7 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
             <div className="flex gap-1 rounded-xl bg-track p-1" role="tablist">
               {units.map((u, i) => (
                 <button type="button" key={i} role="tab" aria-selected={i === Math.min(unitTab, units.length - 1)} onClick={() => setUnitTab(i)} className={`h-10 flex-1 rounded-[9px] text-sm ${i === Math.min(unitTab, units.length - 1) ? 'bg-white font-semibold text-primary-dark shadow-sm' : 'text-ink-2'}`}>
-                  {t('onboarding.unitN', { n: i + 1 })}
+                  {u.name.trim() || t('onboarding.unitN', { n: i + 1 })}
                 </button>
               ))}
             </div>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 
@@ -13,12 +13,14 @@ export default function LoginPage() {
   const { session } = useAuth();
   // Invitation links look like /login?mode=signup&email=renter@example.com
   const [params] = useSearchParams();
+  const { pathname } = useLocation();
   const linkInvite = params.get('mode') === 'signup';
+  const direct = pathname === '/signup' ? 'landlord' : pathname === '/join' ? 'renter' : null;
   // the opening screen comes first, unless an invitation link already says who the visitor is
-  const [step, setStep] = useState<'intro' | 'form'>(linkInvite ? 'form' : 'intro');
-  const [asRenter, setAsRenter] = useState(false);
+  const [step, setStep] = useState<'intro' | 'form'>(linkInvite || direct ? 'form' : 'intro');
+  const [asRenter, setAsRenter] = useState(direct === 'renter');
   const invited = linkInvite || asRenter;
-  const [mode, setMode] = useState<'signIn' | 'signUp'>(linkInvite ? 'signUp' : 'signIn');
+  const [mode, setMode] = useState<'signIn' | 'signUp'>(linkInvite || direct ? 'signUp' : 'signIn');
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -28,16 +30,31 @@ export default function LoginPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    // our own checks, in Hebrew, instead of the browser's balloons
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('auth.badEmail'));
+    if (!password) return setError(t('auth.needPassword'));
+    if (mode === 'signUp' && password.length < 8) return setError(t('auth.passwordHint'));
     setBusy(true);
     setError(null);
     setInfo(null);
     const { error: err, data } =
       mode === 'signIn'
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password });
+        ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        : await supabase.auth.signUp({ email: email.trim(), password });
     setBusy(false);
-    if (err) setError(mode === 'signIn' ? t('auth.error') : err.message);
+    if (err) setError(mode === 'signIn' ? t('auth.error') : /already|registered/i.test(err.message) ? t('auth.alreadyRegistered') : t('errors.generic'));
     else if (mode === 'signUp' && !data.session) setInfo(t('auth.checkEmail'));
+  };
+
+  const forgot = async () => {
+    setError(null);
+    setInfo(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('auth.badEmail'));
+    setBusy(true);
+    await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset` });
+    setBusy(false);
+    // the same answer whether or not the address has an account
+    setInfo(t('auth.resetSent'));
   };
 
   // Already signed in (or just signed in): go to the app.
@@ -97,10 +114,15 @@ export default function LoginPage() {
     <div className="relative min-h-dvh overflow-hidden bg-page">
       <main className="relative mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10">
         <header className="flex flex-col gap-5">
+          {!linkInvite && (
+            <button type="button" onClick={() => { setStep('intro'); setError(null); setInfo(null); }} className="-mb-2 flex h-11 items-center gap-1 self-start text-[15px] text-ink-2">
+              <span className="inline-block rtl:rotate-180" aria-hidden="true">←</span> {t('common.back')}
+            </button>
+          )}
           <h1 className="self-start">
             <img src="/brand/logo.svg" alt={t('app.name')} width={180} height={64} />
           </h1>
-          <div className="relative flex h-[190px] items-end justify-center overflow-hidden rounded-[28px] bg-primary-soft pb-6" aria-hidden="true">
+          <div className="relative hidden h-[190px] items-end justify-center overflow-hidden rounded-[28px] bg-primary-soft pb-6 min-[600px]:flex" aria-hidden="true">
             <svg width="190" height="140" viewBox="0 0 200 150" fill="none">
               <path d="M30 70 100 18l70 52v72H30z" fill="#fff" stroke="#0E6B5E" strokeWidth="3" strokeLinejoin="round" />
               <rect x="84" y="96" width="32" height="46" rx="4" fill="#0E6B5E" />
@@ -115,10 +137,10 @@ export default function LoginPage() {
           <p className="text-[28px] font-semibold leading-tight">{t('auth.hero')}</p>
         </header>
 
-        <form onSubmit={submit} className="flex flex-col gap-4 rounded-[22px] border border-line bg-card p-5">
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-[22px] border border-line bg-card p-5">
           <div>
             <h2 className="text-xl font-semibold">{invited ? t('auth.invitedTitle') : signIn ? t('auth.welcomeBack') : t('auth.createTitle')}</h2>
-            <p className="mt-1 text-sm text-muted">{invited ? t('auth.invitedHint') : signIn ? t('auth.signInHint') : t('auth.signUpHint')}</p>
+            <p className="mt-1 text-sm text-muted">{invited ? (email ? t('auth.invitedHint') : t('auth.invitedNoLinkHint')) : signIn ? t('auth.signInHint') : t('auth.signUpHint')}</p>
           </div>
 
           <label className="flex flex-col gap-1.5 text-sm text-ink-2">
@@ -135,13 +157,13 @@ export default function LoginPage() {
               className={inputClass}
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-sm text-ink-2">
-            {t('auth.password')}
+          <div className="flex flex-col gap-1.5 text-sm text-ink-2">
+            <label htmlFor="password">{t('auth.password')}</label>
             <div className="relative">
               <input
+                id="password"
                 type={showPassword ? 'text' : 'password'}
-                required
-                minLength={8}
+                aria-describedby={signIn ? undefined : 'password-hint'}
                 dir="ltr"
                 value={password}
                 autoComplete={signIn ? 'current-password' : 'new-password'}
@@ -156,8 +178,13 @@ export default function LoginPage() {
                 {showPassword ? t('auth.hide') : t('auth.show')}
               </button>
             </div>
-            {!signIn && <span className="text-xs text-faint">{t('auth.passwordHint')}</span>}
-          </label>
+            {!signIn && <span id="password-hint" className="text-sm text-muted">{t('auth.passwordHint')}</span>}
+            {signIn && (
+              <button type="button" onClick={() => void forgot()} disabled={busy} className="self-start py-1 text-sm font-medium text-primary">
+                {t('auth.forgot')}
+              </button>
+            )}
+          </div>
 
           {error && (
             <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
@@ -172,6 +199,7 @@ export default function LoginPage() {
           >
             {busy ? t('common.loading') : signIn ? t('auth.signIn') : t('auth.signUp')}
           </button>
+          {!signIn && <p className="text-center text-sm text-muted">{t('auth.termsNote')}</p>}
         </form>
 
         <button type="button" className="h-14 rounded-2xl border border-line-strong bg-white text-[17px] font-medium text-primary-dark" onClick={() => setMode(signIn ? 'signUp' : 'signIn')}>

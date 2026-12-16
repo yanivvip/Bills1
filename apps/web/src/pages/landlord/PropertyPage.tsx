@@ -45,7 +45,7 @@ export default function PropertyPage({ orgId }: { orgId: string }) {
 
   return (
     <section className="flex flex-col gap-4 p-4">
-      <BackLink to="/">{t('landlord.properties')}</BackLink>
+      <BackLink to="/property">{t('landlord.properties')}</BackLink>
       <div>
         <h1 className="text-2xl font-bold">{property.name}</h1>
         {property.address && <div className="text-muted">{property.address}</div>}

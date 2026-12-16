@@ -6,6 +6,7 @@ import { formatMoney } from '../../lib/money';
 import { monthLabel } from '../../lib/period';
 import { billMessage, whatsappLink } from '../../lib/billLabels';
 import BackButton from '../../components/BackButton';
+import { loadOrgSettings } from '../landlord/useOrgSettings';
 import type { StatementRow } from './useBilling';
 
 interface Doc extends StatementRow {
@@ -34,7 +35,12 @@ export default function SendPage() {
         const d = { ...(data as unknown as Doc), total_agorot: Number((data as { total_agorot: number }).total_agorot), paid_agorot: Number((data as { paid_agorot: number }).paid_agorot) };
         setDoc(d);
         const money = (a: number) => formatMoney(a, i18n.language);
-        const m = billMessage(t, { property: d.units?.properties?.name ?? '', unit: d.units?.name ?? '', month: monthLabel(d.period, i18n.language), lines: d.lines, total: money(d.total_agorot), money, paidOn: d.paid_on });
+        const m = billMessage(t, { property: d.units?.properties?.name ?? '', unit: d.units?.name ?? '', month: monthLabel(d.period, i18n.language), lines: d.lines, total: money(d.total_agorot), money, paidOn: d.paid_on, ...(!d.paid_on && d.paid_agorot > 0 ? { paidSoFar: money(d.paid_agorot), remaining: money(d.total_agorot - d.paid_agorot) } : {}) });
+        void loadOrgSettings().then((s) => {
+          const full = s.payment_details && !d.paid_on ? `${m}\n\n${t('bills.message.payTo')}\n${s.payment_details}` : m;
+          setText(full);
+          setOriginal(full);
+        });
         setText(m);
         setOriginal(m);
         void supabase

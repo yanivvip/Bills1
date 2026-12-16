@@ -8,6 +8,7 @@ import AttentionCard from './AttentionCard';
 import { useProperty } from './PropertyContext';
 import { ChevronIcon, PlusIcon } from '../../components/NavIcons';
 import { whatsappLink } from '../../lib/billLabels';
+import { useAuth } from '../../auth/AuthProvider';
 
 interface Data {
   orgName: string;
@@ -20,6 +21,9 @@ interface Data {
 // Landlord home: this month's readings, the latest bills and what needs attention.
 export default function LandlordHome({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation();
+  const { session } = useAuth();
+  const me = session?.user.id;
+  const person = (session?.user.user_metadata?.full_name as string | undefined) ?? '';
   const [data, setData] = useState<Data | null>(null);
   const period = monthStart();
   const { properties, propertyId } = useProperty();
@@ -31,11 +35,13 @@ export default function LandlordHome({ orgId }: { orgId: string }) {
         supabase.from('properties').select('id'),
         supabase.from('units').select('id,name,property_id,contracts(status,contract_renters(phone))'),
         supabase.from('meters').select('id,unit_id,kind,property_id'),
-        supabase.from('readings').select('meter_id,value').eq('period', period),
+        supabase.from('readings').select('meter_id,value,submitted_by').eq('period', period),
         supabase.from('statements').select('period,total_agorot,paid_agorot,paid_on').order('period', { ascending: false }).limit(60),
       ]);
       const unitRows = ((units.data ?? []) as { id: string; name: string; property_id: string; contracts: { status: string; contract_renters: { phone: string | null }[] }[] }[]).filter((u) => !propertyId || u.property_id === propertyId);
-      const values = new Map(((readings.data ?? []) as { meter_id: string; value: number }[]).map((x) => [x.meter_id, Number(x.value)]));
+      const rows0 = (readings.data ?? []) as { meter_id: string; value: number; submitted_by: string | null }[];
+      const values = new Map(rows0.map((x) => [x.meter_id, Number(x.value)]));
+      const byMe = new Set(rows0.filter((x) => x.submitted_by === me).map((x) => x.meter_id));
       const reported = new Set(values.keys());
       const expected = ((meters.data ?? []) as { id: string; unit_id: string | null; kind: 'electricity' | 'water'; property_id: string }[])
         .filter((m) => !propertyId || m.property_id === propertyId)
@@ -45,7 +51,7 @@ export default function LandlordHome({ orgId }: { orgId: string }) {
           id: m.id,
           label: `${unit ? unit.name : t('bills.mainMeters')} · ${t(`meters.${m.kind}`)}`,
           done: reported.has(m.id),
-          sub: reported.has(m.id) ? t(unit ? 'landlordHome.renterReported' : 'landlordHome.entered', { v: values.get(m.id) }) : t('landlordHome.notYet'),
+          sub: reported.has(m.id) ? t(unit && !byMe.has(m.id) ? 'landlordHome.renterReported' : 'landlordHome.entered', { v: values.get(m.id) }) : t('landlordHome.notYet'),
           // a ready WhatsApp reminder for the renter of a unit meter that is still empty
           remind: unit && !reported.has(m.id) ? whatsappLink(t('attention.remindReport', { unit: unit.name, kind: t(`meters.${m.kind}`) }), unit.contracts.find((c) => c.status === 'active')?.contract_renters.find((r) => r.phone)?.phone) : undefined,
         }));
@@ -85,7 +91,7 @@ export default function LandlordHome({ orgId }: { orgId: string }) {
       <div>
         <div className="text-[15px] text-muted">
           {greeting}
-          {data.orgName ? `, ${data.orgName}` : ''}
+          {person ? `, ${person}` : ''}
         </div>
         <h1 className="mt-0.5 text-[26px] font-semibold">{monthLabel(period, i18n.language)}</h1>
       </div>

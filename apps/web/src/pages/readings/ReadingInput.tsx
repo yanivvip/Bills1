@@ -5,7 +5,6 @@ import { compressImage, meterPhotoPath, meterPhotoUrl, uploadMeterPhoto } from '
 import { defaultReadDate, monthLabel, today } from '../../lib/period';
 import type { MeterRow, ReadingRow } from './useMonthlyReadings';
 
-const unitOf = (kind: MeterRow['kind']) => (kind === 'electricity' ? 'kWh' : 'm³');
 
 // One meter for one month: enter/replace the cumulative reading, see last month and the consumption.
 export default function ReadingInput({
@@ -22,9 +21,12 @@ export default function ReadingInput({
   onSave: (value: number, readOn: string, photoPath?: string) => Promise<boolean>;
 }) {
   const { t, i18n } = useTranslation();
+  const unitOf = (kind: MeterRow['kind']) => (kind === 'electricity' ? t('bills.kwh') : t('bills.m3'));
   const [text, setText] = useState(current ? String(current.value) : '');
   const [date, setDate] = useState(current?.read_on ?? defaultReadDate(period));
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  // a reading below the previous one is only saved when the landlord confirms it (a replaced or reset meter)
+  const [confirmLower, setConfirmLower] = useState(false);
   // the picture of the meter, kept next to the reading as evidence
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -36,6 +38,7 @@ export default function ReadingInput({
     setText(current ? String(current.value) : '');
     setDate(current?.read_on ?? defaultReadDate(period));
     setState('idle');
+    setConfirmLower(false);
     setPhoto(null);
     setPreview(null);
     setPhotoError('');
@@ -51,7 +54,7 @@ export default function ReadingInput({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!valid || !validDate) return;
+    if (!valid || !validDate || (lower && !confirmLower)) return;
     setState('saving');
     let path: string | undefined;
     if (photo) {
@@ -122,6 +125,7 @@ export default function ReadingInput({
             disabled={locked}
             onChange={(e) => {
               setText(e.target.value);
+              setConfirmLower(false);
               setState('idle');
             }}
             placeholder="—"
@@ -182,11 +186,16 @@ export default function ReadingInput({
             className="h-11 rounded-xl border border-line-strong bg-white px-3 text-[15px] text-ink outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
           />
         </label>
-        <button disabled={!valid || !validDate || !dirty || state === 'saving' || locked} className="h-11 rounded-xl bg-primary px-6 font-semibold text-white disabled:opacity-50">
+        <button disabled={!valid || !validDate || !dirty || state === 'saving' || locked || (lower && !confirmLower)} className="h-11 rounded-xl bg-primary px-6 font-semibold text-white disabled:opacity-50">
           {state === 'saving' ? '…' : t('common.save')}
         </button>
       </div>
-      {lower && <p className="text-xs text-warn">{t('readings.lowerWarning')}</p>}
+      {lower && (
+        <label className="flex items-start gap-2 rounded-xl bg-warn-soft p-3 text-sm text-warn">
+          <input type="checkbox" checked={confirmLower} onChange={(e) => setConfirmLower(e.target.checked)} className="mt-1 h-4 w-4" />
+          <span>{t('readings.lowerWarning')}</span>
+        </label>
+      )}
       {state === 'saved' && (
         <p className="text-xs text-ok">
           ✓ {t('readings.saved', { month: monthLabel(period, i18n.language) })}

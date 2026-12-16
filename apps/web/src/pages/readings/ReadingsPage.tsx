@@ -9,6 +9,7 @@ import MonthNav from './MonthNav';
 import ReadingInput from './ReadingInput';
 import FixedChargesCard from './FixedChargesCard';
 import { CameraIcon } from '../../components/NavIcons';
+import EmptyProperty from '../../components/EmptyProperty';
 import { useMonthlyReadings, type MeterRow } from './useMonthlyReadings';
 
 interface Group {
@@ -53,6 +54,10 @@ export default function ReadingsPage() {
   const done = meters.filter((m) => current(m.id)).length;
 
   const shown = groups.find((g) => g.key === group) ?? groups.find((g) => g.meters.some((m) => !current(m.id))) ?? groups[0];
+  // the tab stays where the landlord is working: it only moves when asked to
+  if (!group && shown && groups.length > 1) setGroup(shown.key);
+  const idx = shown ? groups.findIndex((g) => g.key === shown.key) : -1;
+  const allDone = meters.length > 0 && done === meters.length;
 
   return (
     <section className="flex flex-col gap-3.5 px-[18px] pb-4 pt-1">
@@ -66,11 +71,8 @@ export default function ReadingsPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
       {propertyId && period >= monthStart() && <FixedChargesCard propertyId={propertyId} period={period} />}
 
-      {meters.length === 0 && (
-        <p className="text-muted">
-          {t('readings.noMeters')} <Link to="/" className="underline">{t('nav.home')}</Link>
-        </p>
-      )}
+      {meters.length === 0 && (all?.length ?? 0) === 0 && <EmptyProperty />}
+      {meters.length === 0 && (all?.length ?? 0) > 0 && <p className="text-muted">{t('readings.noMeters')}</p>}
 
       {groups.length > 1 && (
         <div className="flex gap-1 rounded-xl bg-track p-1" role="tablist">
@@ -99,8 +101,9 @@ export default function ReadingsPage() {
         <CameraIcon />
         {t('readings.photoHint')}
       </p>
-      {shown && groups.length > 1 && groups.findIndex((g) => g.key === shown.key) < groups.length - 1 && (
-        <button type="button" onClick={() => setGroup(groups[groups.findIndex((g) => g.key === shown.key) + 1]!.key)} className="h-14 rounded-2xl bg-primary text-[17px] font-medium text-white">
+      {allDone && <p className="rounded-2xl bg-ok-soft p-3.5 text-center text-[15px] font-medium text-ok">{t('readings.allDone')}</p>}
+      {shown && groups.length > 1 && idx < groups.length - 1 && (
+        <button type="button" onClick={() => setGroup(groups[idx + 1]!.key)} className="h-14 rounded-2xl bg-primary text-[17px] font-medium text-white">
           {t('readings.nextUnit')}
         </button>
       )}

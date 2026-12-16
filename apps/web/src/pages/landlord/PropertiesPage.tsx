@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabase';
 import { BoltIcon, ChevronIcon, DropIcon, LinesIcon, PlusIcon } from '../../components/NavIcons';
-import { AddToggle, input, useWriter } from './shared';
+import { useWriter } from './shared';
+import EmptyProperty from '../../components/EmptyProperty';
 import { useProperty } from './PropertyContext';
 import { useOrgSettings } from './useOrgSettings';
 import Switch from '../../components/Switch';
 import { formatMoney, rateToShekels } from '../../lib/money';
+import { formatDate } from '../../lib/period';
 
 interface Tariff {
   property_id: string;
@@ -25,7 +27,8 @@ interface UnitRow {
   name: string;
   property_tax_agorot: number | null;
   community_fee_agorot: number | null;
-  contracts: { id: string; status: string; end_date: string | null; contract_renters: { email: string; full_name: string | null; user_id: string | null }[] }[];
+  is_residual: boolean;
+  contracts: { id: string; status: string; end_date: string | null; contract_renters: { email: string; full_name: string | null; user_id: string | null; invited_at: string | null }[] }[];
 }
 interface PropertyRow {
   id: string;
@@ -60,11 +63,13 @@ export default function PropertiesPage({ orgId }: { orgId: string }) {
   const [address, setAddress] = useState('');
   const { propertyId, reload: reloadProperties } = useProperty();
   const { settings, save: saveSettings } = useOrgSettings(orgId);
+  const [badField, setBadField] = useState<string | null>(null);
+  const [savedField, setSavedField] = useState<string | null>(null);
 
   const load = async () => {
     const [{ data: org }, { data: props }, { data: tar }] = await Promise.all([
       supabase.from('organizations').select('name').eq('id', orgId).single(),
-      supabase.from('properties').select('id,name,address,units(id,name,property_tax_agorot,community_fee_agorot,contracts(id,status,end_date,contract_renters(email,full_name,user_id)))').eq('org_id', orgId).order('created_at'),
+      supabase.from('properties').select('id,name,address,units(id,name,is_residual,property_tax_agorot,community_fee_agorot,contracts(id,status,end_date,contract_renters(email,full_name,user_id,invited_at)))').eq('org_id', orgId).order('created_at'),
       supabase.from('tariffs').select('property_id,electricity_rate,electricity_fixed,water_rate_a,water_rate_b,water_fixed,sewage_rate,property_tax_every,updated_at'),
     ]);
     setTariffs(Object.fromEntries(((tar ?? []) as Tariff[]).map((x) => [x.property_id, x])));
@@ -91,10 +96,10 @@ export default function PropertiesPage({ orgId }: { orgId: string }) {
   return (
     <section className="flex flex-col gap-3.5 px-[18px] pb-4 pt-1">
       {error && <p className="text-sm text-danger">{error}</p>}
+      {!p && <EmptyProperty />}
       {!p && (
         <div>
           <h1 className="text-2xl font-semibold">{orgName}</h1>
-          <p className="text-muted">{t('landlord.noProperties')}</p>
         </div>
       )}
 
@@ -117,15 +122,15 @@ export default function PropertiesPage({ orgId }: { orgId: string }) {
                     <span className="flex-1">
                       <span className="block">{u.name}</span>
                       <span className="mt-0.5 block text-[13px] text-muted">
-                        {renters.length > 0 ? renters.map((r) => r.full_name || r.email).join(', ') : t('landlord.vacant')}
-                        {active?.end_date ? ` · ${t('renterHome.contractUntil', { date: active.end_date })}` : ''}
+                        {renters.length > 0 ? renters.map((r) => r.full_name || r.email).join(', ') : u.is_residual ? t('landlord.ownerHome') : t('landlord.vacant')}
+                        {active?.end_date ? ` · ${t('renterHome.contractUntil', { date: formatDate(active.end_date) })}` : ''}
                       </span>
                     </span>
                     {renters.length > 0 &&
                       (connected ? (
                         <span className="inline-flex h-[26px] items-center rounded-full bg-primary-soft px-2.5 text-[13px] font-medium text-primary-dark">{t('landlord.connected')}</span>
                       ) : (
-                        <span className="inline-flex h-[26px] items-center rounded-full bg-warn-soft px-2.5 text-[13px] font-medium text-warn">{t('landlord.inviteSent')}</span>
+                        <span className="inline-flex h-[26px] items-center rounded-full bg-warn-soft px-2.5 text-[13px] font-medium text-warn">{renters.some((r) => r.invited_at) ? t('landlord.inviteSent') : t('landlord.notInvited')}</span>
                       ))}
                     {chevron}
                   </Link>
@@ -226,8 +231,10 @@ export default function PropertiesPage({ orgId }: { orgId: string }) {
                 {settings[flag] && (
                   <label className="mt-1 flex items-center gap-2 text-[13px] text-muted">
                     {t('settings.change')}
-                    <input type="number" min={min} max={max} value={value} dir="ltr" aria-label={`${title} – ${unit}`} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= min && n <= max) void saveSettings({ [field]: n }); }} className="h-10 w-20 rounded-xl border border-line-strong bg-white px-3 text-base text-ink" />
+                    <input type="number" min={min} max={max} value={value} dir="ltr" aria-label={`${title} – ${unit}`} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= min && n <= max) { setBadField(null); void saveSettings({ [field]: n }).then(() => { setSavedField(String(field)); window.setTimeout(() => setSavedField(null), 2000); }); } else setBadField(String(field)); }} className="h-10 w-20 rounded-xl border border-line-strong bg-white px-3 text-base text-ink" />
                     {unit}
+                    {badField === field && <span role="alert" className="text-danger">{t('settings.range', { min, max })}</span>}
+                    {savedField === field && <span className="text-ok">✓ {t('common.saved')}</span>}
                   </label>
                 )}
               </div>
@@ -244,6 +251,15 @@ export default function PropertiesPage({ orgId }: { orgId: string }) {
               <span className="flex-1">{t('landlord.tariffsAndMeters')}</span>
               {chevron}
             </Link>
+          )}
+          {settings && (
+            <label className={`${rowCls} flex-col items-stretch`}>
+              <span>
+                {t('settings.paymentTitle')}
+                <span className="mt-0.5 block text-[13px] text-muted">{t('settings.paymentSub')}</span>
+              </span>
+              <textarea rows={2} maxLength={500} defaultValue={settings.payment_details} onBlur={(e) => { if (e.target.value !== settings.payment_details) void saveSettings({ payment_details: e.target.value.trim() }); }} placeholder={t('settings.paymentPlaceholder')} className="rounded-xl border border-line-strong bg-white px-3 py-2 text-base" />
+            </label>
           )}
           {settings && (
             <label className={rowCls}>
@@ -279,21 +295,6 @@ export default function PropertiesPage({ orgId }: { orgId: string }) {
         </div>
       </div>
 
-      <AddToggle
-        label={t('landlord.addProperty')}
-        title={t('landlord.newProperty')}
-        onSubmit={async () => {
-          const ok = await run(supabase.from('properties').insert({ org_id: orgId, name: name.trim(), address: address.trim() || null }));
-          if (ok) {
-            setName('');
-            setAddress('');
-          }
-          return ok;
-        }}
-      >
-        <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('landlord.propertyName')} className={input} />
-        <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('landlord.address')} className={input} />
-      </AddToggle>
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabase';
 import { card, input, primary } from './shared';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 interface Meter {
   id: string;
@@ -18,6 +19,7 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
   const [where, setWhere] = useState(''); // '' = the whole property, else a unit id
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const [removing, setRemoving] = useState<Meter | null>(null);
 
   const load = async () => {
     const { data } = await supabase.from('meters').select('id,kind,name,unit_id').eq('property_id', propertyId).order('created_at');
@@ -45,7 +47,7 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
   };
 
   const remove = async (m: Meter) => {
-    if (!window.confirm(t('meters.confirmRemove', { name: m.name }))) return;
+    setRemoving(null);
     const { error } = await supabase.from('meters').delete().eq('id', m.id);
     setError(error ? t('meters.removeFailed') : '');
     if (!error) await load();
@@ -55,6 +57,11 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
 
   return (
     <div className="flex flex-col gap-2">
+      {removing && (
+        <ConfirmDialog title={t('landlord.remove')} confirmLabel={t('landlord.remove')} danger onConfirm={() => void remove(removing)} onCancel={() => setRemoving(null)}>
+          <p>{t('meters.confirmRemove', { name: removing.name })}</p>
+        </ConfirmDialog>
+      )}
       <h2 className="text-xl font-semibold text-ink-2">{t('meters.title')}</h2>
       {error && <p className="text-sm text-danger">{error}</p>}
       {meters && meters.length === 0 && <p className="text-sm text-muted">{t('meters.none')}</p>}
@@ -64,13 +71,13 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
             {m.kind === 'electricity' ? '⚡' : '💧'} {m.name}
             <span className="ms-2 text-sm text-muted">· {unitName(m.unit_id)}</span>
           </span>
-          <button className="text-sm text-danger" onClick={() => void remove(m)}>
+          <button className="text-sm text-danger" onClick={() => setRemoving(m)}>
             {t('landlord.remove')}
           </button>
         </div>
       ))}
       <form onSubmit={add} className={`${card} flex-row flex-wrap items-center`}>
-        <select aria-label={t('meters.title')} value={where} onChange={(e) => setWhere(e.target.value)} className={input}>
+        <select aria-label={t('meters.whereLabel')} value={where} onChange={(e) => setWhere(e.target.value)} className={input}>
           <option value="">{t('meters.building')}</option>
           {units.map((u) => (
             <option key={u.id} value={u.id}>
@@ -78,7 +85,7 @@ export default function MetersSection({ orgId, propertyId, units }: { orgId: str
             </option>
           ))}
         </select>
-        <select value={kind} onChange={(e) => setKind(e.target.value as Meter['kind'])} className={input}>
+        <select aria-label={t('meters.kindLabel')} value={kind} onChange={(e) => setKind(e.target.value as Meter['kind'])} className={input}>
           <option value="electricity">{t('meters.electricity')}</option>
           <option value="water">{t('meters.water')}</option>
         </select>

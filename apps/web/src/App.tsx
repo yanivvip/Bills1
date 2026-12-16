@@ -15,6 +15,7 @@ import BillDocument from './pages/bills/BillDocument';
 import SendPage from './pages/bills/SendPage';
 import { supabase } from './lib/supabase';
 import LoginPage from './pages/LoginPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import HomePage from './pages/HomePage';
 import AdminPage from './pages/AdminPage';
 import AdminUnitsPage from './pages/AdminUnitsPage';
@@ -40,16 +41,46 @@ function AlertsBell() {
   );
 }
 
-// One tab of the bottom bar: the icon sits in a pill that turns soft teal when the tab is active.
-function Tab({ to, end, icon, label }: { to: string; end?: boolean; icon: ReactNode; label: string }) {
+// The person icon in the header: who is signed in, and the way out (from any screen).
+function UserMenu() {
+  const { t } = useTranslation();
+  const { session } = useAuth();
+  const [open, setOpen] = useState(false);
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs ${isActive ? 'font-semibold text-primary-dark' : 'text-muted hover:text-ink'}`}>
-      {({ isActive }) => (
+    <div className="relative">
+      <button type="button" aria-label={t('auth.account')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-ink-2">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute top-12 z-20 flex w-60 flex-col gap-2 rounded-2xl border border-line bg-card p-3 shadow-lg ltr:right-0 rtl:left-0">
+          <div dir="ltr" className="truncate px-1 text-sm text-muted">{session?.user.email}</div>
+          <button type="button" className="h-11 rounded-xl bg-field text-[15px] font-medium" onClick={() => void supabase.auth.signOut()}>
+            {t('auth.signOut')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// One tab of the bottom bar: the icon sits in a pill that turns soft teal when the tab is active.
+function Tab({ to, end, icon, label, match = [] }: { to: string; end?: boolean; icon: ReactNode; label: string; match?: string[] }) {
+  const { pathname } = useLocation();
+  const also = match.some((m) => pathname.startsWith(m));
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => `flex flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs ${isActive || also ? 'font-semibold text-primary-dark' : 'text-muted hover:text-ink'}`}>
+      {({ isActive: active }) => {
+        const isActive = active || also;
+        return (
         <>
           <span className={`flex h-[30px] w-[52px] items-center justify-center rounded-full ${isActive ? 'bg-primary-soft' : ''}`}>{icon}</span>
           {label}
         </>
-      )}
+        );
+      }}
     </NavLink>
   );
 }
@@ -96,7 +127,12 @@ function Shell() {
             {t('auth.signOut')}
           </button>
         )}
-        {role?.kind === 'landlord' && <AlertsBell />}
+        {role?.kind === 'landlord' && (
+          <div className="flex items-center gap-2">
+            <AlertsBell />
+            <UserMenu />
+          </div>
+        )}
       </header>
       )}
       <main className="flex-1">
@@ -107,7 +143,7 @@ function Shell() {
         {role?.kind === 'landlord' && <Tab to="/readings" icon={<GaugeIcon />} label={t('nav.readings')} />}
         {role?.kind === 'landlord' && <Tab to="/bills" icon={<ReceiptIcon />} label={t('nav.bills')} />}
         {role?.kind === 'landlord' && <Tab to="/history" icon={<BarsIcon />} label={t('nav.history')} />}
-        {role?.kind === 'landlord' && <Tab to="/property" icon={<BuildingIcon />} label={t('nav.property')} />}
+        {role?.kind === 'landlord' && <Tab to="/property" match={['/properties', '/units']} icon={<BuildingIcon />} label={t('nav.property')} />}
         {role?.kind === 'renter' && <Tab to="/report" icon={<GaugeIcon />} label={t('nav.report')} />}
         {role?.kind === 'renter' && <Tab to="/my-bill" icon={<ReceiptIcon />} label={t('nav.myBill')} />}
         {isPlatformAdmin && <Tab to="/admin" icon={<ShieldIcon />} label={t('nav.admin')} />}
@@ -191,6 +227,9 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/reset" element={<ResetPasswordPage />} />
+          <Route path="/signup" element={<LoginPage />} />
+          <Route path="/join" element={<LoginPage />} />
           <Route path="/version" element={<VersionPage />} />
           <Route element={<RequireAuth />}>
             <Route index element={<HomePage />} />

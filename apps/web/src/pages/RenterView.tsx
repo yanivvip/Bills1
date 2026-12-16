@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthProvider';
 import { formatMoney } from '../lib/money';
 import { BoltIcon, CalendarIcon, ChevronIcon, DropIcon, GaugeIcon } from '../components/NavIcons';
-import { monthLabel, monthStart, shiftMonth } from '../lib/period';
+import { formatDate, monthLabel, monthStart, shiftMonth } from '../lib/period';
 
 interface RenterContract {
   id: string;
@@ -173,7 +173,7 @@ export default function RenterView() {
             <CalendarIcon />
           </span>
           <span>
-          {active.end_date ? t('renterHome.contractUntil', { date: active.end_date }) : t('renterHome.contractOpen', { date: active.start_date })}
+          {active.end_date ? t('renterHome.contractUntil', { date: formatDate(active.end_date) }) : t('renterHome.contractOpen', { date: formatDate(active.start_date) })}
           {' · '}
           {t('landlord.renters')}: {active.contract_renters.map((r) => r.full_name || r.email).join(', ')}
           </span>
@@ -192,7 +192,7 @@ export default function RenterView() {
               .filter((c) => c.status === 'ended')
               .map((c) => (
                 <li key={c.id}>
-                  {c.units?.properties?.name} · {c.units?.name} · {c.start_date} → {c.end_date ?? '…'}
+                  {c.units?.properties?.name} · {c.units?.name} · {formatDate(c.start_date)} {t('landlord.until')} {c.end_date ? formatDate(c.end_date) : '…'}
                 </li>
               ))}
           </ul>

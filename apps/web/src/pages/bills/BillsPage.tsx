@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabase';
 import { formatMoney, parseAgorot } from '../../lib/money';
-import { monthStart, today } from '../../lib/period';
+import { formatDate, monthStart, today } from '../../lib/period';
 import MonthNav from '../readings/MonthNav';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import EmptyProperty from '../../components/EmptyProperty';
 import { useProperty } from '../landlord/PropertyContext';
 import { card, input, primary } from '../landlord/shared';
 import StatementView from './StatementView';
@@ -57,9 +59,10 @@ export default function BillsPage({ orgId }: { orgId: string }) {
     return !error;
   };
 
+  const [asking, setAsking] = useState<'approve' | 'reopen' | null>(null);
   const approve = async () => {
+    setAsking(null);
     if (!b.result || !b.input || !propertyId) return;
-    if (!window.confirm(t('bills.confirmApprove'))) return;
     const statements = b.result.bills.map((x) => ({ unit_id: x.unitId, total: x.total, lines: x.lines, readings: x.readings }));
     const snapshot = {
       ...b.input.tariff,
@@ -70,18 +73,29 @@ export default function BillsPage({ orgId }: { orgId: string }) {
   };
 
   const reopen = async () => {
-    if (!b.billing || !window.confirm(t('bills.confirmReopen'))) return;
+    setAsking(null);
+    if (!b.billing) return;
     await act(supabase.rpc('reopen_month', { p_billing: b.billing.id }));
   };
 
   return (
     <section className="flex flex-col gap-3.5 px-[18px] pb-4 pt-1">
       <h1 className="text-2xl font-semibold">{t('bills.title')}</h1>
+      {asking && (
+        <ConfirmDialog
+          title={t(asking === 'approve' ? 'bills.approve' : 'bills.reopen')}
+          confirmLabel={t(asking === 'approve' ? 'bills.approve' : 'bills.reopen')}
+          onConfirm={() => void (asking === 'approve' ? approve() : reopen())}
+          onCancel={() => setAsking(null)}
+        >
+          <p>{t(asking === 'approve' ? 'bills.confirmApprove' : 'bills.confirmReopen')}</p>
+        </ConfirmDialog>
+      )}
       <MonthNav period={period} onChange={setPeriod} />
       {propertyId && <MonthStrip propertyId={propertyId} period={period} onChange={setPeriod} version={b.statements} />}
       {b.error && <p className="text-sm text-danger">{b.error}</p>}
 
-      {properties.length === 0 && <p className="text-muted">{t('bills.noProperty')}</p>}
+      {properties.length === 0 && <EmptyProperty />}
       {propertyId && !b.loaded && <p>{t('common.loading')}</p>}
 
       {b.loaded && !b.tariff && (
@@ -108,7 +122,7 @@ export default function BillsPage({ orgId }: { orgId: string }) {
           <Link to="/reports" className="flex h-12 items-center justify-center gap-2 rounded-xl border border-line-strong bg-white text-[15px] font-medium text-primary-dark">
             {t('bills.downloadYearly')}
           </Link>
-          <button className="self-start text-sm text-muted underline" onClick={() => void reopen()}>
+          <button className="self-start text-sm text-muted underline" onClick={() => setAsking('reopen')}>
             {t('bills.reopen')}
           </button>
         </>
@@ -144,7 +158,7 @@ export default function BillsPage({ orgId }: { orgId: string }) {
 
           <button
             disabled={busy || b.result.problems.length > 0 || b.result.bills.length === 0}
-            onClick={() => void approve()}
+            onClick={() => setAsking('approve')}
             className={`${primary} disabled:opacity-50`}
           >
             {t('bills.approve')}
@@ -218,7 +232,7 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
       {shown && <StatementView lines={s.lines} total={s.total_agorot} />}
       {shown && full && s.paid_on && (
         <p className="text-sm text-ink-2">
-          {t('bills.paidOn', { date: s.paid_on })} · {t(`bills.method.${s.paid_method}`)}
+          {t('bills.paidOn', { date: formatDate(s.paid_on) })} · {t(`bills.method.${s.paid_method}`)}
         </p>
       )}
       {shown && payments.length > 0 && (
@@ -226,7 +240,7 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
           {payments.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-2">
               <span>
-                <span dir="ltr">{money(p.amount_agorot)}</span> · {p.paid_on} · {t(`bills.method.${p.method}`)}
+                <span dir="ltr">{money(p.amount_agorot)}</span> · {formatDate(p.paid_on)} · {t(`bills.method.${p.method}`)}
               </span>
               <button disabled={busy} className="text-muted underline" onClick={() => void act(supabase.rpc('delete_payment', { p_payment: p.id }))}>
                 {t('bills.removePayment')}
@@ -260,6 +274,8 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
               </option>
             ))}
           </select>
+          {typed !== null && typed > remaining && <p role="alert" className="basis-full text-sm text-danger">{t('bills.amountTooHigh', { amount: money(remaining) })}</p>}
+          {typed === null && <p role="alert" className="basis-full text-sm text-danger">{t('errors.positive')}</p>}
           <button
             disabled={busy || !valid}
             className={`${primary} disabled:opacity-50`}

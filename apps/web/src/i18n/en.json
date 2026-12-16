@@ -21,13 +21,25 @@
     "hero": "Your monthly meter readings, simple and clear.",
     "welcomeBack": "Welcome back",
     "signInHint": "Sign in to see your properties or your rental.",
-    "createTitle": "Create your account",
-    "signUpHint": "Use the same email your landlord added.",
+    "createTitle": "Let's register your property",
+    "signUpHint": "Create an account to register your first property.",
     "invitedTitle": "You were invited",
     "invitedHint": "Choose a password to join. Use the email address shown below.",
     "show": "Show",
     "hide": "Hide",
-    "passwordHint": "At least 8 characters."
+    "passwordHint": "At least 8 characters.",
+    "badEmail": "The email address is not valid",
+    "needPassword": "Enter a password",
+    "alreadyRegistered": "An account with this email already exists. You can sign in.",
+    "forgot": "Forgot password",
+    "resetSent": "If an account exists for this email, a link to choose a new password was sent.",
+    "resetTitle": "Choose a new password",
+    "resetSave": "Save password",
+    "resetDone": "Password updated.",
+    "resetNoLink": "The link is not valid or has expired. Request a new one on the sign-in screen.",
+    "invitedNoLinkHint": "Open the link you got from your landlord, or enter the email the invitation was sent to.",
+    "termsNote": "By creating an account you agree to the terms of use and privacy policy, shown at first sign-in.",
+    "account": "Account"
   },
   "nav": {
     "label": "Main navigation",
@@ -39,7 +51,9 @@
     "myBill": "My bill",
     "reports": "Reports",
     "history": "History",
-    "property": "Property"
+    "property": "Property",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month"
   },
   "meters": {
     "mainTitle": "Main meters (whole property)",
@@ -57,7 +71,9 @@
       "water": "Water meter"
     },
     "title": "Meters",
-    "building": "Whole property (main meter)"
+    "building": "Whole property (main meter)",
+    "kindLabel": "Meter type",
+    "whereLabel": "Meter location"
   },
   "readings": {
     "photo": "Photo of the meter",
@@ -77,20 +93,22 @@
     "last": "Last month",
     "noPrevious": "No reading last month",
     "used": "Used",
-    "lowerWarning": "This is lower than last month's reading. Please check it.",
+    "lowerWarning": "This reading is lower than the previous one. Tick only if you checked that the number is right (for example a replaced or reset meter), otherwise correct it.",
     "saved": "Saved for {{month}}.",
     "failed": "Could not save. Please try again.",
     "locked": "Approved – can no longer be changed.",
     "progress": "{{done}} of {{total}} readings reported",
     "noMeters": "No meters yet. Add them on a property page (main meters) or a unit page (unit meters).",
     "renterNoMeters": "No meters are set up for your unit yet. Please ask your landlord.",
-    "date": "Reading date"
+    "date": "Reading date",
+    "allDone": "All readings for this month are in ✓"
   },
   "home": {
     "welcome": "Welcome",
-    "noOrg": "You don't have an organization yet.",
-    "createOrg": "Create organization",
-    "orgName": "Organization name"
+    "noOrg": "What should the account be called?",
+    "createOrg": "Continue",
+    "orgName": "Organization name",
+    "whatIsOrg": "Name the account after yourself or your property. Then we register the first property."
   },
   "landlord": {
     "newProperty": "New property",
@@ -134,7 +152,6 @@
     "notFound": "Not found.",
     "units": "Units",
     "noUnits": "No units yet. Add the first unit of this property.",
-    "newProperty": "New property",
     "unitName": "Unit name (e.g. Apartment 2)",
     "addUnit": "Add unit",
     "noContract": "No active rental contract",
@@ -168,7 +185,13 @@
       "active": "Active",
       "ended": "Ended"
     },
-    "landlordCannotBeRenter": "A landlord cannot also be a renter in their own organization."
+    "landlordCannotBeRenter": "A landlord cannot also be a renter in their own organization.",
+    "until": "to",
+    "endContractTitle": "End this contract?",
+    "endContractBody": "The renters are disconnected from the unit and the contract moves to previous contracts. History and bills are kept. This cannot be undone, but a new contract can be created.",
+    "ownerHome": "Owner's home",
+    "notInvited": "Not invited yet",
+    "emptyProperty": "No property yet. Let us register the first one – it takes a few minutes."
   },
   "invite": {
     "subject": "You were added as a renter – {{property}}, {{unit}}",
@@ -217,7 +240,8 @@
     "loading": "Loading…",
     "save": "Save",
     "cancel": "Cancel",
-    "back": "Back"
+    "back": "Back",
+    "saved": "Saved"
   },
   "tariff": {
     "sewageShort": "Sewage",
@@ -333,7 +357,9 @@
     "message": {
       "head": "{{month}} bill – {{property}} · {{unit}}",
       "total": "Total to pay: {{total}}",
-      "paid": "Total {{total}} – paid on {{date}}. Thank you!"
+      "paid": "Total {{total}} – paid on {{date}}. Thank you!",
+      "partial": "Total {{total}}. Paid so far {{paid}}, remaining: {{remaining}}",
+      "payTo": "You can pay here:"
     },
     "partlyPaid": "Partly paid",
     "removePayment": "Delete",
@@ -371,12 +397,13 @@
       "propertyTax": "Property tax: the amount set for your unit for this bill.",
       "community": "Community fee: the fixed monthly amount for your unit.",
       "charge": "An extra charge added by the landlord: {{description}}."
-    }
+    },
+    "amountTooHigh": "The amount is higher than the balance ({{amount}})",
+    "creditConfirm": "A negative amount is a credit: it reduces the units' bills. Confirm the credit?"
   },
   "report": {
     "title": "Annual report",
     "empty": "No approved months this year yet.",
-    "months": "{{count}} approved months",
     "category": "Category",
     "yearTotal": "Year total",
     "summary": "Summary",
@@ -423,7 +450,12 @@
     "waterFixed": "Water – share of fixed charge (₪)",
     "sewageM3": "Sewage (m³)",
     "sewage": "Sewage (₪)",
-    "propertyTax": "Property tax (₪)"
+    "propertyTax": "Property tax (₪)",
+    "prevYear": "Previous year",
+    "nextYear": "Next year",
+    "months_one": "1 approved month",
+    "months_other": "{{count}} approved months",
+    "ageCurrent": "Current month"
   },
   "attention": {
     "title": "Needs attention",
@@ -498,12 +530,25 @@
     "retentionTitle": "Keeping meter photos",
     "retentionSub": "Older photos are deleted automatically",
     "months": "{{count}} months",
-    "forever": "No limit"
+    "forever": "No limit",
+    "range": "Value must be between {{min}} and {{max}}",
+    "paymentTitle": "How to pay",
+    "paymentSub": "Bit, bank transfer. Added to the message to the renter.",
+    "paymentPlaceholder": "For example: Bit 050-0000000, or transfer to account…"
   },
   "alerts": {
     "title": "Alerts",
-    "monthlyReminder": { "title": "Time to remind the renters to report their meters", "body": "{{count}} meters still have no reading this month. You can send a WhatsApp reminder from the home screen." },
-    "go": { "home": "Send reminders", "history": "To the usage chart", "readings": "Check the readings", "bills": "To the bills", "unit": "To the unit" },
+    "monthlyReminder": {
+      "title": "Time to remind the renters to report their meters",
+      "body": "{{count}} meters still have no reading this month. You can send a WhatsApp reminder from the home screen."
+    },
+    "go": {
+      "home": "Send reminders",
+      "history": "To the usage chart",
+      "readings": "Check the readings",
+      "bills": "To the bills",
+      "unit": "To the unit"
+    },
     "markAllRead": "Mark all as read",
     "new": "New",
     "earlier": "Earlier",
@@ -640,5 +685,15 @@
     "scrollHint": "Scroll and read to the end to be able to accept.",
     "agree": "I have read the full legal notice, understood it, and agree to it, to the terms of use and to the privacy policy.",
     "accept": "I agree, continue"
+  },
+  "errors": {
+    "orgName": "Enter an organization name",
+    "contractDates": "The end date must be after the start date",
+    "duplicate": "An item with that name already exists",
+    "generic": "Something went wrong. Please check the details and try again.",
+    "phone": "Invalid phone number",
+    "positive": "Enter a positive number",
+    "occupants": "Enter at least one occupant",
+    "endBeforeStart": "The end date must be after the start date"
   }
 }

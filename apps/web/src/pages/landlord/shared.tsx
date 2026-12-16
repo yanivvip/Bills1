@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { supabase } from '../../lib/supabase';
+import { friendlyError } from '../../lib/errors';
+import { formatDate } from '../../lib/period';
+import { whatsappLink } from '../../lib/billLabels';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 export interface Renter {
   id: string;
@@ -38,7 +42,7 @@ export function useWriter(reload: () => Promise<void>) {
   const [error, setError] = useState('');
   const run: Run = async (op) => {
     const { error } = await op;
-    setError(error?.message.includes('landlord_cannot_be_renter') ? t('landlord.landlordCannotBeRenter') : (error?.message ?? ''));
+    setError(friendlyError(error?.message, t));
     if (!error) await reload();
     return !error;
   };
@@ -87,7 +91,7 @@ export interface InviteContext {
 }
 
 // Ready-made invitation (Hebrew, the pilot language) as WhatsApp text and copyable text.
-function inviteLinks(email: string, ctx: InviteContext, t: TFunction) {
+function inviteLinks(email: string, ctx: InviteContext, t: TFunction, phone?: string | null) {
   const base = (import.meta.env.VITE_APP_URL ?? window.location.origin).replace(/\/$/, '');
   // Keep "@" readable; it is valid in a query string and shortens the link.
   const link = `${base}/login?mode=signup&email=${encodeURIComponent(email).replace('%40', '@')}`;
@@ -95,7 +99,7 @@ function inviteLinks(email: string, ctx: InviteContext, t: TFunction) {
   const body = t('invite.body', vars);
   return {
     body,
-    whatsapp: `https://wa.me/?text=${encodeURIComponent(body)}`,
+    whatsapp: whatsappLink(body, phone),
   };
 }
 
@@ -105,7 +109,7 @@ type Channel = 'email' | 'whatsapp' | 'copy';
 function InviteActions({ renter, invite, run }: { renter: Renter; invite: InviteContext; run: Run }) {
   const { t, i18n } = useTranslation();
   const [done, setDone] = useState<Channel | null>(null);
-  const links = inviteLinks(renter.email, invite, t);
+  const links = inviteLinks(renter.email, invite, t, renter.phone);
 
   const record = async (channel: Channel) => {
     setDone(channel);
@@ -169,12 +173,16 @@ export function ContractCard({ orgId, contract, run, invite }: { orgId: string; 
     const [first] = parseEmails(email);
     if (first && (await run(supabase.from('contract_renters').insert({ org_id: orgId, contract_id: contract.id, email: first })))) setEmail('');
   };
-  const end = () =>
-    void run(supabase.from('contracts').update({ status: 'ended', end_date: contract.end_date ?? today() }).eq('id', contract.id));
+  const [ending, setEnding] = useState(false);
+  const [endOn, setEndOn] = useState(today());
+  const end = async () => {
+    await run(supabase.from('contracts').update({ status: 'ended', end_date: endOn }).eq('id', contract.id));
+    setEnding(false);
+  };
   return (
     <div className={card}>
       <div>
-        <strong>{t('landlord.status.active')}</strong> · {contract.start_date} → {contract.end_date ?? '…'}
+        <strong>{t('landlord.status.active')}</strong> · {formatDate(contract.start_date)} {t('landlord.until')} {contract.end_date ? formatDate(contract.end_date) : '…'}
         {contract.rent_agorot != null && ` · ₪${shekels(contract.rent_agorot)}`}
       </div>
       <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{t('landlord.renters')}</h3>
@@ -203,9 +211,18 @@ export function ContractCard({ orgId, contract, run, invite }: { orgId: string; 
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('landlord.renterEmail')} className={`${input} flex-1`} />
         <button className={primary}>{t('landlord.addRenter')}</button>
       </form>
-      <button className="self-start text-sm text-muted underline" onClick={end}>
+      <button className="self-start rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger" onClick={() => setEnding(true)}>
         {t('landlord.endContract')}
       </button>
+      {ending && (
+        <ConfirmDialog title={t('landlord.endContractTitle')} confirmLabel={t('landlord.endContract')} danger onConfirm={() => void end()} onCancel={() => setEnding(false)}>
+          <p>{t('landlord.endContractBody')}</p>
+          <label className="flex flex-col gap-1 text-sm text-ink-2">
+            {t('replace.endDate')}
+            <input type="date" lang="he-IL" value={endOn} min={contract.start_date} onChange={(e) => setEndOn(e.target.value)} className={input} />
+          </label>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -213,6 +230,7 @@ export function ContractCard({ orgId, contract, run, invite }: { orgId: string; 
 export function ContractForm({ orgId, unitId, run }: { orgId: string; unitId: string; run: Run }) {
   const { t } = useTranslation();
   const [start, setStart] = useState(today());
+  const [end, setEnd] = useState('');
   const [rent, setRent] = useState('');
   const [emails, setEmails] = useState('');
   const [localError, setLocalError] = useState('');
@@ -221,13 +239,15 @@ export function ContractForm({ orgId, unitId, run }: { orgId: string; unitId: st
     e.preventDefault();
     const list = parseEmails(emails);
     if (list.length === 0) return setLocalError(t('landlord.needRenter'));
+    if (end && end <= start) return setLocalError(t('errors.endBeforeStart'));
+    if (rent && !(Number(rent) >= 0)) return setLocalError(t('errors.positive'));
     setLocalError('');
     const { data, error } = await supabase
       .from('contracts')
-      .insert({ org_id: orgId, unit_id: unitId, start_date: start, rent_agorot: rent ? Math.round(parseFloat(rent) * 100) : null })
+      .insert({ org_id: orgId, unit_id: unitId, start_date: start, end_date: end || null, rent_agorot: rent ? Math.round(parseFloat(rent) * 100) : null })
       .select('id')
       .single();
-    if (error) return setLocalError(error.message);
+    if (error) return setLocalError(friendlyError(error.message, t));
     const ok = await run(supabase.from('contract_renters').insert(list.map((email) => ({ org_id: orgId, contract_id: data.id, email }))));
     if (!ok) {
       // Don't leave a contract with no renters behind.
@@ -241,9 +261,19 @@ export function ContractForm({ orgId, unitId, run }: { orgId: string; unitId: st
   return (
     <form onSubmit={submit} className={card}>
       <span className="text-muted">{t('landlord.noContract')}</span>
-      <div className="flex gap-2">
-        <input type="date" required value={start} onChange={(e) => setStart(e.target.value)} className={`${input} flex-1`} />
-        <input type="number" min="0" step="0.01" value={rent} onChange={(e) => setRent(e.target.value)} placeholder={t('landlord.rent')} className={`${input} w-32`} />
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-sm text-ink-2">
+          {t('onboarding.contractStart')}
+          <input type="date" lang="he-IL" required value={start} onChange={(e) => setStart(e.target.value)} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-ink-2">
+          {t('onboarding.contractEnd')}
+          <input type="date" lang="he-IL" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className={input} />
+        </label>
+        <label className="col-span-2 flex flex-col gap-1 text-sm text-ink-2">
+          {t('landlord.rent')}
+          <input type="number" min="0" step="0.01" value={rent} onChange={(e) => setRent(e.target.value)} className={input} />
+        </label>
       </div>
       <textarea value={emails} onChange={(e) => setEmails(e.target.value)} rows={2} placeholder={t('landlord.renterEmails')} className={input} />
       {localError && <p className="text-sm text-danger">{localError}</p>}

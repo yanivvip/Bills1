@@ -46,7 +46,7 @@ export default function BillDocument() {
   const paid = !!doc.paid_on;
   const reading = (kind: 'electricity' | 'water') => {
     const r = doc.readings?.[kind];
-    return r ? `${t(`meters.${kind}`)}: ${r.prev} → ${r.cur} ${kind === 'electricity' ? t('bills.kwh') : t('bills.m3')}` : null;
+    return r ? `${t(`meters.${kind}`)}: ${r.prev} ${t('landlord.until')} ${r.cur} ${kind === 'electricity' ? t('bills.kwh') : t('bills.m3')}` : null;
   };
 
   return (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabase';
+import { formatDate } from '../../lib/period';
 import ReplaceTenant from './ReplaceTenant';
 import UnitBillingSettings from './UnitBillingSettings';
 import { BackLink, ContractCard, ContractForm, useWriter, type Contract } from './shared';
@@ -59,7 +60,7 @@ export default function UnitPage({ orgId }: { orgId: string }) {
           <h2 className="text-xl font-semibold text-ink-2">{t('landlord.history')}</h2>
           {past.map((c) => (
             <div key={c.id} className="rounded-xl border border-line bg-card p-3 text-sm text-muted">
-              {c.start_date} → {c.end_date ?? '…'} · {c.contract_renters.map((r) => r.full_name || r.email).join(', ')}
+              {formatDate(c.start_date)} {t('landlord.until')} {c.end_date ? formatDate(c.end_date) : '…'} · {c.contract_renters.map((r) => r.full_name || r.email).join(', ')}
             </div>
           ))}
         </>

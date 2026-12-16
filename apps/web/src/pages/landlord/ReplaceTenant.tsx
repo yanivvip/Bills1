@@ -5,6 +5,8 @@ import { supabase } from '../../lib/supabase';
 import { parseAgorot } from '../../lib/money';
 import { monthStart, today } from '../../lib/period';
 import { card, input, primary } from './shared';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import { friendlyError } from '../../lib/errors';
 
 const nextDay = (iso: string) => {
   const d = new Date(`${iso}T00:00:00`);
@@ -31,6 +33,7 @@ export default function ReplaceTenant({ unitId, propertyId, contractId, onDone }
   const [rent, setRent] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const period = monthStart();
 
   useEffect(() => {
@@ -57,14 +60,16 @@ export default function ReplaceTenant({ unitId, propertyId, contractId, onDone }
   const valid = list.length > 0 && startDate >= endDate && (rent.trim() === '' || rentAgorot !== null);
   const incomplete = !!checks && (!checks.closingReadings || !checks.monthApproved || checks.unpaid > 0);
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!valid) return;
-    if (!window.confirm(t(incomplete ? 'replace.confirmIncomplete' : 'replace.confirm'))) return;
+    if (valid) setConfirming(true);
+  };
+  const doReplace = async () => {
+    setConfirming(false);
     setBusy(true);
     const { error } = await supabase.rpc('replace_tenant', { p_unit: unitId, p_end_date: endDate, p_start_date: startDate, p_emails: list, p_rent: rentAgorot });
     setBusy(false);
-    if (error) return setError(error.message.includes('landlord_cannot_be_renter') ? t('landlord.landlordCannotBeRenter') : error.message);
+    if (error) return setError(friendlyError(error.message, t));
     setError('');
     setOpen(false);
     setEmails('');
@@ -73,7 +78,7 @@ export default function ReplaceTenant({ unitId, propertyId, contractId, onDone }
 
   if (!open) {
     return (
-      <button className="self-start rounded-lg bg-field px-4 py-2 text-sm font-semibold" onClick={() => setOpen(true)}>
+      <button className="self-start rounded-lg border border-line-strong bg-white px-4 py-2 text-sm font-semibold text-ink" onClick={() => setOpen(true)}>
         {t('replace.button')}
       </button>
     );
@@ -95,6 +100,11 @@ export default function ReplaceTenant({ unitId, propertyId, contractId, onDone }
 
   return (
     <form onSubmit={submit} className={card}>
+      {confirming && (
+        <ConfirmDialog title={t('replace.title')} confirmLabel={t('replace.submit')} danger busy={busy} onConfirm={() => void doReplace()} onCancel={() => setConfirming(false)}>
+          <p>{t(incomplete ? 'replace.confirmIncomplete' : 'replace.confirm')}</p>
+        </ConfirmDialog>
+      )}
       <h2 className="text-xl font-semibold text-ink-2">{t('replace.title')}</h2>
       <p className="text-sm text-muted">{t('replace.intro')}</p>
       {checks && (

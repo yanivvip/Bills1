@@ -7,6 +7,7 @@ import { monthStart, shiftMonth } from '../../lib/period';
 import { card } from './shared';
 import { TrendIcon } from '../../components/NavIcons';
 import { useProperty } from './PropertyContext';
+import EmptyProperty from '../../components/EmptyProperty';
 
 type Kind = 'electricity' | 'water' | 'cost';
 interface Prop {
@@ -14,7 +15,7 @@ interface Prop {
   name: string;
 }
 interface Data {
-  units: { id: string; name: string }[];
+  units: { id: string; name: string; is_residual?: boolean }[];
   meters: { id: string; unitId: string | null; kind: 'electricity' | 'water'; name: string }[];
   readings: { meterId: string; period: string; value: number }[];
   statements: { unitId: string; period: string; total: number }[];
@@ -34,13 +35,13 @@ export default function HistoryPage() {
     setScopeKey('property');
     const from = shiftMonth(monthStart(), -8);
     void Promise.all([
-      supabase.from('units').select('id,name').eq('property_id', propertyId).order('created_at'),
+      supabase.from('units').select('id,name,is_residual').eq('property_id', propertyId).order('created_at'),
       supabase.from('meters').select('id,unit_id,kind,name').eq('property_id', propertyId),
       supabase.from('readings').select('meter_id,period,value,meters!inner(property_id)').eq('meters.property_id', propertyId).gte('period', from),
       supabase.from('statements').select('unit_id,period,total_agorot,units!inner(property_id)').eq('units.property_id', propertyId).gte('period', from),
     ]).then(([u, m, r, s]) => {
       setData({
-        units: (u.data ?? []) as { id: string; name: string }[],
+        units: (u.data ?? []) as { id: string; name: string; is_residual?: boolean }[],
         meters: ((m.data ?? []) as { id: string; unit_id: string | null; kind: 'electricity' | 'water'; name: string }[]).map((x) => ({ id: x.id, unitId: x.unit_id, kind: x.kind, name: x.name })),
         readings: ((r.data ?? []) as { meter_id: string; period: string; value: number }[]).map((x) => ({ meterId: x.meter_id, period: x.period, value: Number(x.value) })),
         statements: ((s.data ?? []) as { unit_id: string; period: string; total_agorot: number }[]).map((x) => ({ unitId: x.unit_id, period: x.period, total: Number(x.total_agorot) })),
@@ -102,7 +103,7 @@ export default function HistoryPage() {
   return (
     <section className="flex flex-col gap-3.5 px-[18px] pb-4 pt-1">
       <h1 className="text-2xl font-semibold">{t('history.title')}</h1>
-      {properties.length === 0 && <p className="text-muted">{t('bills.noProperty')}</p>}
+      {properties.length === 0 && <EmptyProperty />}
       {propertyId && !data && <p>{t('common.loading')}</p>}
 
       {data && view && (
@@ -114,7 +115,7 @@ export default function HistoryPage() {
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {chip('property', t('history.wholeProperty'))}
-            {data.units.map((u) => chip(u.id, u.name))}
+            {data.units.filter((u) => !(view.hasHouse && u.is_residual)).map((u) => chip(u.id, u.name))}
             {view.hasHouse && chip('house', t('history.house'))}
           </div>
 
@@ -147,7 +148,6 @@ export default function HistoryPage() {
                   {show(view.summary.average)} {kind === 'cost' ? '' : unitLabel}
                 </strong>
               </div>
-              {kind !== 'cost' && <AverageCost data={data} scope={scope} months={view.months} />}
             </div>
           )}
 
@@ -169,24 +169,5 @@ export default function HistoryPage() {
         </>
       )}
     </section>
-  );
-}
-
-// The average bill total of the months shown, for the same scope (the landlord's own house is not billed).
-function AverageCost({ data, scope, months }: { data: Data; scope: HistoryScope; months: string[] }) {
-  const { t, i18n } = useTranslation();
-  if (scope.type === 'house') return null;
-  const totals = months
-    .map((p) => data.statements.filter((x) => x.period === p && (scope.type === 'property' || x.unitId === scope.unitId)))
-    .filter((rows) => rows.length > 0)
-    .map((rows) => rows.reduce((s, x) => s + x.total, 0));
-  if (totals.length === 0) return null;
-  return (
-    <div className={card}>
-      <span className="text-sm text-muted">{t('history.avgCost')}</span>
-      <strong className="text-xl" dir="ltr">
-        {formatMoney(Math.round(totals.reduce((a, b) => a + b, 0) / totals.length), i18n.language)}
-      </strong>
-    </div>
   );
 }

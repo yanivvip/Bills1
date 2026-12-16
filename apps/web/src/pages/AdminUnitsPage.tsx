@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
 import AdminTabs from './AdminTabs';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 interface UnitRow {
   unit_id: string;
@@ -29,8 +30,9 @@ export default function AdminUnitsPage() {
     void load();
   }, []);
 
+  const [asking, setAsking] = useState<{ u: UnitRow; r: UnitRow['renters'][number] } | null>(null);
   const removeRenter = async (u: UnitRow, r: UnitRow['renters'][number]) => {
-    if (!window.confirm(t('admin.confirmRemoveRenter', { email: r.email, unit: u.unit_name, property: u.property_name }))) return;
+    setAsking(null);
     setBusy(r.id);
     setError('');
     const { error } = await supabase.rpc('admin_remove_renter', { p_renter: r.id });
@@ -48,6 +50,11 @@ export default function AdminUnitsPage() {
 
   return (
     <section className="flex flex-col gap-4 p-4">
+      {asking && (
+        <ConfirmDialog title={t('landlord.remove')} confirmLabel={t('landlord.remove')} danger onConfirm={() => void removeRenter(asking.u, asking.r)} onCancel={() => setAsking(null)}>
+          <p>{t('admin.confirmRemoveRenter', { email: asking.r.email, unit: asking.u.unit_name, property: asking.u.property_name })}</p>
+        </ConfirmDialog>
+      )}
       <AdminTabs />
       <div>
         <h1 className="text-2xl font-bold">{t('admin.units')}</h1>
@@ -80,7 +87,7 @@ export default function AdminUnitsPage() {
                     {r.email}
                     {!r.linked && <span className="ms-2 text-xs text-muted">({t('landlord.pending')})</span>}
                   </span>
-                  <button disabled={busy === r.id} onClick={() => void removeRenter(u, r)} className="rounded-lg bg-danger-soft px-3 py-1 text-xs font-semibold disabled:opacity-60">
+                  <button disabled={busy === r.id} onClick={() => setAsking({ u, r })} className="rounded-lg bg-danger-soft px-3 py-1 text-xs font-semibold disabled:opacity-60">
                     {t('admin.removeRenterShort')}
                   </button>
                 </div>

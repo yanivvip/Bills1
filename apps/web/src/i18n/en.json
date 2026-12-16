@@ -251,7 +251,10 @@
     "searchUnits": "Search by unit, property, landlord or email",
     "rented": "Rented since",
     "removeRenterShort": "Remove renter",
-    "noUnits": "No matching units."
+    "noUnits": "No matching units.",
+    "workAsTitle": "Work as landlord",
+    "workAsStart": "Start",
+    "workAsFullShort": "Also allow changes (saving readings etc.). Unticked = view only."
   },
   "common": {
     "close": "Close",

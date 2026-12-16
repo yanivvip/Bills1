@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 import AdminTabs from './AdminTabs';
 import { useRole } from '../auth/RoleProvider';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 interface UserRow {
   user_id: string;
@@ -46,9 +47,14 @@ export default function AdminPage() {
     void load();
   }, []);
 
+  type Ask = { kind: 'toggle'; u: UserRow } | { kind: 'remove'; u: UserRow; r: RenterUnit } | { kind: 'work'; u: UserRow };
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [reason, setReason] = useState('');
+  const [fullMode, setFullMode] = useState(false);
+
   const toggle = async (u: UserRow) => {
+    setAsk(null);
     const next = !u.is_super_user;
-    if (!window.confirm(t(next ? 'admin.confirmGrant' : 'admin.confirmRevoke', { email: u.email }))) return;
     setBusyId(u.user_id);
     setError('');
     const { error } = await supabase.rpc('admin_set_super_user', { p_user: u.user_id, p_value: next });
@@ -62,9 +68,8 @@ export default function AdminPage() {
     if (!u.org_name) return;
     const { data: orgs } = await supabase.from('organizations').select('id').eq('name', u.org_name);
     if (!orgs || orgs.length !== 1) return setError(t('admin.orgNotUnique'));
-    const reason = window.prompt(t('admin.workAsReason', { org: u.org_name }));
-    if (!reason?.trim()) return;
-    const full = window.confirm(t('admin.workAsFull'));
+    const full = fullMode;
+    setAsk(null);
     setBusyId(u.user_id);
     setError('');
     const { error } = await supabase.rpc('start_impersonation', { p_org: orgs[0]!.id, p_reason: reason.trim(), p_mode: full ? 'full' : 'read_only', p_minutes: 60 });
@@ -75,7 +80,7 @@ export default function AdminPage() {
   };
 
   const removeRenter = async (u: UserRow, r: RenterUnit) => {
-    if (!window.confirm(t('admin.confirmRemoveRenter', { email: u.email, unit: r.unit, property: r.property }))) return;
+    setAsk(null);
     setBusyId(u.user_id);
     setError('');
     const { error } = await supabase.rpc('admin_remove_renter', { p_renter: r.id });
@@ -92,6 +97,28 @@ export default function AdminPage() {
 
   return (
     <section className="flex flex-col gap-4 p-4">
+      {ask?.kind === 'toggle' && (
+        <ConfirmDialog title="Super_User" confirmLabel={t('common.save')} danger={!ask.u.is_super_user} onConfirm={() => void toggle(ask.u)} onCancel={() => setAsk(null)}>
+          <p>{t(ask.u.is_super_user ? 'admin.confirmRevoke' : 'admin.confirmGrant', { email: ask.u.email })}</p>
+        </ConfirmDialog>
+      )}
+      {ask?.kind === 'remove' && (
+        <ConfirmDialog title={t('landlord.remove')} confirmLabel={t('landlord.remove')} danger onConfirm={() => void removeRenter(ask.u, ask.r)} onCancel={() => setAsk(null)}>
+          <p>{t('admin.confirmRemoveRenter', { email: ask.u.email, unit: ask.r.unit, property: ask.r.property })}</p>
+        </ConfirmDialog>
+      )}
+      {ask?.kind === 'work' && (
+        <ConfirmDialog title={t('admin.workAsTitle')} confirmLabel={t('admin.workAsStart')} busy={!reason.trim()} onConfirm={() => void workAs(ask.u)} onCancel={() => setAsk(null)}>
+          <label className="flex flex-col gap-1.5">
+            {t('admin.workAsReason', { org: ask.u.org_name ?? '' })}
+            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} className="h-11 rounded-xl border border-line-strong bg-white px-3 text-base text-ink" />
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={fullMode} onChange={(e) => setFullMode(e.target.checked)} />
+            {t('admin.workAsFullShort')}
+          </label>
+        </ConfirmDialog>
+      )}
       <AdminTabs />
       <div>
         <h1 className="text-2xl font-bold">{t('admin.users')}</h1>
@@ -123,13 +150,13 @@ export default function AdminPage() {
           <div className="flex flex-wrap gap-2">
             <button
               disabled={busyId === u.user_id}
-              onClick={() => void toggle(u)}
+              onClick={() => setAsk({ kind: 'toggle', u })}
               className={`rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-60 ${u.is_super_user ? 'bg-field' : 'bg-primary text-white'}`}
             >
               {u.is_super_user ? t('admin.removeSuper') : t('admin.makeSuper')}
             </button>
             {u.org_name && (
-              <button disabled={busyId === u.user_id} onClick={() => void workAs(u)} className="rounded-lg bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary-dark disabled:opacity-60">
+              <button disabled={busyId === u.user_id} onClick={() => { setReason(''); setFullMode(false); setAsk({ kind: 'work', u }); }} className="rounded-lg bg-primary-soft px-3 py-1.5 text-sm font-semibold text-primary-dark disabled:opacity-60">
                 {t('admin.workAs')}
               </button>
             )}
@@ -137,7 +164,7 @@ export default function AdminPage() {
               <button
                 key={r.id}
                 disabled={busyId === u.user_id}
-                onClick={() => void removeRenter(u, r)}
+                onClick={() => setAsk({ kind: 'remove', u, r })}
                 className="rounded-lg bg-danger-soft px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
               >
                 {t('admin.removeRenter', { unit: r.unit, property: r.property })}

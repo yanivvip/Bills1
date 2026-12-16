@@ -46,18 +46,48 @@ function UserMenu() {
   const { t } = useTranslation();
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const email = session?.user.email ?? '';
+  const initial = (email[0] ?? '?').toUpperCase();
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const changePassword = async () => {
+    await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset` });
+    setSent(true);
+  };
+  const row = 'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] text-ink hover:bg-field';
   return (
-    <div className="relative">
-      <button type="button" aria-label={t('auth.account')} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-ink-2">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-        </svg>
+    <div className="relative" ref={ref}>
+      <button type="button" aria-label={t('auth.account')} aria-expanded={open} onClick={() => { setOpen((v) => !v); setSent(false); }} className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-[17px] font-semibold text-white">
+        {initial}
       </button>
       {open && (
-        <div className="absolute top-12 z-20 flex w-60 flex-col gap-2 rounded-2xl border border-line bg-card p-3 shadow-lg ltr:right-0 rtl:left-0">
-          <div dir="ltr" className="truncate px-1 text-sm text-muted">{session?.user.email}</div>
-          <button type="button" className="h-11 rounded-xl bg-field text-[15px] font-medium" onClick={() => void supabase.auth.signOut()}>
+        <div className="absolute top-13 z-20 flex w-72 flex-col gap-1 rounded-2xl border border-line bg-card p-2 shadow-lg ltr:right-0 rtl:left-0">
+          <div className="flex items-center gap-3 px-3 py-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-[17px] font-semibold text-white">{initial}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-xs text-muted">{t('auth.signedInAs')}</span>
+              <span dir="ltr" className="truncate text-sm font-medium text-ink">{email}</span>
+            </span>
+          </div>
+          <div className="my-1 border-t border-line" />
+          {sent ? (
+            <p className="px-3 py-2 text-sm text-primary-dark">✓ {t('auth.changePasswordSent')}</p>
+          ) : (
+            <button type="button" className={row} onClick={() => void changePassword()}>
+              <span aria-hidden="true">🔑</span>
+              {t('auth.changePassword')}
+            </button>
+          )}
+          <button type="button" className={`${row} text-danger`} onClick={() => void supabase.auth.signOut()}>
+            <span aria-hidden="true">↩</span>
             {t('auth.signOut')}
           </button>
         </div>

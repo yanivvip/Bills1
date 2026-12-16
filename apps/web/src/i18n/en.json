@@ -39,7 +39,10 @@
     "resetNoLink": "The link is not valid or has expired. Request a new one on the sign-in screen.",
     "invitedNoLinkHint": "Open the link you got from your landlord, or enter the email the invitation was sent to.",
     "termsNote": "By creating an account you agree to the terms of use and privacy policy, shown at first sign-in.",
-    "account": "Account"
+    "account": "Account",
+    "signedInAs": "Signed in as",
+    "changePassword": "Change password",
+    "changePasswordSent": "We emailed you a link to choose a new password"
   },
   "nav": {
     "label": "Main navigation",

@@ -1,7 +1,7 @@
 import SavedToast from './components/SavedToast';
 import VersionPage from './pages/VersionPage';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { RoleProvider, useRole } from './auth/RoleProvider';
@@ -17,6 +17,7 @@ import SendPage from './pages/bills/SendPage';
 import { supabase } from './lib/supabase';
 import LoginPage from './pages/LoginPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import LegalPage from './pages/LegalPage';
 import HomePage from './pages/HomePage';
 import AdminPage from './pages/AdminPage';
 import AdminUnitsPage from './pages/AdminUnitsPage';
@@ -87,6 +88,10 @@ function UserMenu() {
               {t('auth.changePassword')}
             </button>
           )}
+          <div className="flex gap-3 px-3 pb-1 text-xs text-muted">
+            <Link to="/terms" className="underline" onClick={() => setOpen(false)}>{t('auth.termsLink')}</Link>
+            <Link to="/privacy" className="underline" onClick={() => setOpen(false)}>{t('auth.privacyLink')}</Link>
+          </div>
           <button type="button" className={`${row} text-danger`} onClick={() => void supabase.auth.signOut()}>
             <span aria-hidden="true">↩</span>
             {t('auth.signOut')}
@@ -260,6 +265,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/reset" element={<ResetPasswordPage />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="/signup" element={<LoginPage />} />
           <Route path="/join" element={<LoginPage />} />
           <Route path="/version" element={<VersionPage />} />

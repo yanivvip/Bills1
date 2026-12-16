@@ -37,3 +37,13 @@ test('signed-out visitors are sent to the login page', async ({ page }) => {
   await page.goto('/readings');
   await expect(page).toHaveURL(/\/login/);
 });
+
+test('terms and privacy pages open without signing in, in Hebrew and English', async ({ page }) => {
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('תנאי שימוש');
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Terms of use');
+  await page.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(page).toHaveURL(/\/privacy/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy policy');
+});

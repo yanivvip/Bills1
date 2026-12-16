@@ -47,7 +47,9 @@
     "resetFailed": "We could not send the email. Try again later.",
     "samePassword": "The new password is the same as the old one. Choose a different one.",
     "weakPassword": "That password is too weak or too common. Choose a longer, more unique one.",
-    "resetExpired": "The link has expired. Request a new one from the login page."
+    "resetExpired": "The link has expired. Request a new one from the login page.",
+    "termsLink": "Terms of use",
+    "privacyLink": "Privacy policy"
   },
   "nav": {
     "label": "Main navigation",

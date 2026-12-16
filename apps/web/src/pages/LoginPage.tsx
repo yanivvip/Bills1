@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 
@@ -202,7 +202,14 @@ export default function LoginPage() {
           >
             {busy ? t('common.loading') : signIn ? t('auth.signIn') : t('auth.signUp')}
           </button>
-          {!signIn && <p className="text-center text-sm text-muted">{t('auth.termsNote')}</p>}
+          {!signIn && (
+            <p className="text-center text-sm text-muted">
+              {t('auth.termsNote')}{' '}
+              <Link to="/terms" className="font-medium text-primary underline">{t('auth.termsLink')}</Link>
+              {' · '}
+              <Link to="/privacy" className="font-medium text-primary underline">{t('auth.privacyLink')}</Link>
+            </p>
+          )}
         </form>
 
         <button type="button" className="h-14 rounded-2xl border border-line-strong bg-white text-[17px] font-medium text-primary-dark" onClick={() => setMode(signIn ? 'signUp' : 'signIn')}>

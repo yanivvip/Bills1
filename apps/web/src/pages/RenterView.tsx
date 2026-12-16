@@ -42,6 +42,7 @@ export default function RenterView() {
   const [meters, setMeters] = useState<Meter[]>([]);
   const [readings, setReadings] = useState<Reading[]>([]);
   const [bill, setBill] = useState<LastBill | null>(null);
+  const [payInfo, setPayInfo] = useState('');
   const { session } = useAuth();
   const email = session?.user.email;
   const period = monthStart();
@@ -59,6 +60,7 @@ export default function RenterView() {
       const last = ((s.data ?? []) as LastBill[])[0];
       setBill(last ? { ...last, total_agorot: Number(last.total_agorot), paid_agorot: Number(last.paid_agorot) } : null);
     });
+    void supabase.rpc('my_payment_details').then(({ data }) => setPayInfo(typeof data === 'string' ? data : ''));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -158,6 +160,13 @@ export default function RenterView() {
             <ChevronIcon />
           </span>
         </Link>
+      )}
+
+      {bill && owed > 0 && payInfo && (
+        <div className="rounded-[18px] border border-line bg-card p-4 text-[15px]">
+          <strong className="block text-sm text-muted">{t('bills.message.payTo')}</strong>
+          <p className="mt-1 whitespace-pre-line">{payInfo}</p>
+        </div>
       )}
 
       {(usageTile('electricity') || usageTile('water')) && (

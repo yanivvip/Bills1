@@ -1,4 +1,5 @@
 import SavedToast from './components/SavedToast';
+import LegalLinks from './components/LegalLinks';
 import VersionPage from './pages/VersionPage';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
@@ -174,6 +175,7 @@ function Shell() {
       <main className="flex-1">
         <Outlet />
       </main>
+      <LegalLinks />
       <SavedToast />
       <nav onClick={countTap} aria-label={t('nav.label')} className="flex h-[78px] items-stretch justify-around border-t border-line bg-card px-1.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-1.5 print:hidden">
         <Tab to="/" end icon={<HomeIcon />} label={t('nav.home')} />

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import LegalLinks from '../components/LegalLinks';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
@@ -215,6 +216,7 @@ export default function LoginPage() {
         <button type="button" className="h-14 rounded-2xl border border-line-strong bg-white text-[17px] font-medium text-primary-dark" onClick={() => setMode(signIn ? 'signUp' : 'signIn')}>
           {signIn ? t('auth.toSignUp') : t('auth.toSignIn')}
         </button>
+        <LegalLinks />
       </main>
     </div>
   );

@@ -14,6 +14,7 @@ import MonthStrip from './MonthStrip';
 import { Charges, SewageEntries } from './ChargesSection';
 import { reconcile } from '@bills/engine';
 import { useBilling, type PaymentRow, type StatementRow, type SupplierAmounts } from './useBilling';
+import DateCaption from '../../components/DateCaption';
 
 interface Prop {
   id: string;
@@ -266,7 +267,7 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
       {!full && paying && (
         <div className="flex flex-wrap items-center gap-2">
           <input type="text" inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={`${t('bills.paymentAmount')} (${money(remaining)})`} className={`${input} w-40`} aria-label={t('bills.paymentAmount')} />
-          <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className={input} aria-label={t('bills.paymentDate')} />
+          <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className={input} aria-label={t('bills.paymentDate')} /><DateCaption value={date} />
           <select value={method} onChange={(e) => setMethod(e.target.value as (typeof METHODS)[number])} className={input} aria-label={t('bills.paymentMethod')}>
             {METHODS.map((m) => (
               <option key={m} value={m}>

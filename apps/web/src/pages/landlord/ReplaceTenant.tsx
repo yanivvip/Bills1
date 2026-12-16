@@ -7,6 +7,7 @@ import { monthStart, today } from '../../lib/period';
 import { card, input, primary } from './shared';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { friendlyError } from '../../lib/errors';
+import DateCaption from '../../components/DateCaption';
 
 const nextDay = (iso: string) => {
   const d = new Date(`${iso}T00:00:00`);
@@ -117,11 +118,11 @@ export default function ReplaceTenant({ unitId, propertyId, contractId, onDone }
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t('replace.endDate')}
-          <input type="date" required value={endDate} onChange={(e) => { setEndDate(e.target.value); if (startDate < e.target.value) setStartDate(nextDay(e.target.value)); }} className={input} />
+          <input type="date" required value={endDate} onChange={(e) => { setEndDate(e.target.value); if (startDate < e.target.value) setStartDate(nextDay(e.target.value)); }} className={input} /><DateCaption value={endDate} />
         </label>
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t('replace.startDate')}
-          <input type="date" required min={endDate} value={startDate} onChange={(e) => setStartDate(e.target.value)} className={input} />
+          <input type="date" required min={endDate} value={startDate} onChange={(e) => setStartDate(e.target.value)} className={input} /><DateCaption value={startDate} />
         </label>
       </div>
       <textarea value={emails} onChange={(e) => setEmails(e.target.value)} rows={2} placeholder={t('landlord.renterEmails')} aria-label={t('replace.newRenters')} className={input} />

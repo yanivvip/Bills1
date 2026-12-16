@@ -7,6 +7,7 @@ import { parseAgorot, parseRate } from '../../lib/money';
 import { today } from '../../lib/period';
 import { input } from './shared';
 import { friendlyError } from '../../lib/errors';
+import DateCaption from '../../components/DateCaption';
 
 interface UnitDraft {
   name: string;
@@ -175,6 +176,7 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
     <label className="flex flex-col gap-1.5 text-sm text-muted">
       {label}
       <input type={opts.type ?? 'text'} inputMode={opts.numeric ? 'decimal' : undefined} dir={opts.numeric ? 'ltr' : undefined} value={value} placeholder={opts.placeholder} onChange={(e) => onChange(e.target.value)} className={`${input} h-[50px] text-base text-ink`} />
+      {opts.type === 'date' && <DateCaption value={value} />}
     </label>
   );
   const select = <V extends string>(label: string, value: V, options: { v: V; text: string }[], onChange: (v: V) => void) => (

@@ -4,6 +4,7 @@ import { BoltIcon, CameraIcon, DropIcon } from '../../components/NavIcons';
 import { compressImage, meterPhotoPath, meterPhotoUrl, uploadMeterPhoto } from '../../lib/photo';
 import { defaultReadDate, monthLabel, today } from '../../lib/period';
 import type { MeterRow, ReadingRow } from './useMonthlyReadings';
+import DateCaption from '../../components/DateCaption';
 
 
 // One meter for one month: enter/replace the cumulative reading, see last month and the consumption.
@@ -185,6 +186,7 @@ export default function ReadingInput({
             }}
             className="h-11 rounded-xl border border-line-strong bg-white px-3 text-[15px] text-ink outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
           />
+          <DateCaption value={date} />
         </label>
         <button disabled={!valid || !validDate || !dirty || state === 'saving' || locked || (lower && !confirmLower)} className="h-11 rounded-xl bg-primary px-6 font-semibold text-white disabled:opacity-50">
           {state === 'saving' ? '…' : t('common.save')}

@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/errors';
 import { formatDate } from '../../lib/period';
 import { whatsappLink } from '../../lib/billLabels';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import DateCaption from '../../components/DateCaption';
 
 export interface Renter {
   id: string;
@@ -219,7 +220,7 @@ export function ContractCard({ orgId, contract, run, invite }: { orgId: string; 
           <p>{t('landlord.endContractBody')}</p>
           <label className="flex flex-col gap-1 text-sm text-ink-2">
             {t('replace.endDate')}
-            <input type="date" lang="he-IL" value={endOn} min={contract.start_date} onChange={(e) => setEndOn(e.target.value)} className={input} />
+            <input type="date" lang="he-IL" value={endOn} min={contract.start_date} onChange={(e) => setEndOn(e.target.value)} className={input} /><DateCaption value={endOn} />
           </label>
         </ConfirmDialog>
       )}
@@ -264,11 +265,11 @@ export function ContractForm({ orgId, unitId, run }: { orgId: string; unitId: st
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t('onboarding.contractStart')}
-          <input type="date" lang="he-IL" required value={start} onChange={(e) => setStart(e.target.value)} className={input} />
+          <input type="date" lang="he-IL" required value={start} onChange={(e) => setStart(e.target.value)} className={input} /><DateCaption value={start} />
         </label>
         <label className="flex flex-col gap-1 text-sm text-ink-2">
           {t('onboarding.contractEnd')}
-          <input type="date" lang="he-IL" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className={input} />
+          <input type="date" lang="he-IL" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className={input} /><DateCaption value={end} />
         </label>
         <label className="col-span-2 flex flex-col gap-1 text-sm text-ink-2">
           {t('landlord.rent')}

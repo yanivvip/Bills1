@@ -19,7 +19,13 @@ export default function ResetPasswordPage() {
     setBusy(true);
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
-    if (err) return setError(t('errors.generic'));
+    if (err) {
+      const code = (err as { code?: string }).code ?? '';
+      if (code === 'same_password' || /different from the old/i.test(err.message)) return setError(t('auth.samePassword'));
+      if (code === 'weak_password' || /password should|weak|pwned/i.test(err.message)) return setError(t('auth.weakPassword'));
+      if (/session|not authenticated|jwt/i.test(err.message)) return setError(t('auth.resetExpired'));
+      return setError(`${t('errors.generic')} (${err.message})`);
+    }
     navigate('/', { replace: true });
   };
 

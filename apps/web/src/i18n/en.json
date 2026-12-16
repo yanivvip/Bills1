@@ -44,7 +44,10 @@
     "changePassword": "Change password",
     "changePasswordSent": "We emailed you a link to choose a new password",
     "resetLimit": "Too many emails were sent. Try again in an hour.",
-    "resetFailed": "We could not send the email. Try again later."
+    "resetFailed": "We could not send the email. Try again later.",
+    "samePassword": "The new password is the same as the old one. Choose a different one.",
+    "weakPassword": "That password is too weak or too common. Choose a longer, more unique one.",
+    "resetExpired": "The link has expired. Request a new one from the login page."
   },
   "nav": {
     "label": "Main navigation",

@@ -21,8 +21,9 @@ interface UnitDraft {
   quota: string;
   occupants: string;
   open: { electricity: string; water: string };
+  num: { electricity: string; water: string };
 }
-const emptyUnit = (): UnitDraft => ({ name: '', emails: '', phone: '', start: today(), end: '', rent: '', fee: '', tax: '', quota: '', occupants: '1', open: { electricity: '', water: '' } });
+const emptyUnit = (): UnitDraft => ({ name: '', emails: '', phone: '', start: today(), end: '', rent: '', fee: '', tax: '', quota: '', occupants: '1', open: { electricity: '', water: '' }, num: { electricity: '', water: '' } });
 const KINDS = ['electricity', 'water'] as const;
 const STEPS = 6; // the sections of the wizard
 const MODES: KindLayout['mode'][] = ['main_sub', 'separate', 'shared', 'direct'];
@@ -41,10 +42,12 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
   const [livesHere, setLivesHere] = useState(false);
   const [units, setUnits] = useState<UnitDraft[]>([emptyUnit()]);
   const [layout, setLayout] = useState<Record<(typeof KINDS)[number], KindLayout>>({
-    electricity: { mode: 'main_sub', difference: 'landlord', split: 'heads' },
-    water: { mode: 'main_sub', difference: 'landlord', split: 'heads' },
+    // a single apartment is the first choice, so it starts with just its own meters
+    electricity: { mode: 'direct', difference: 'landlord', split: 'heads' },
+    water: { mode: 'direct', difference: 'landlord', split: 'heads' },
   });
   const [mainOpen, setMainOpen] = useState({ electricity: '', water: '' });
+  const [mainNum, setMainNum] = useState({ electricity: '', water: '' });
   const [t1, setT1] = useState({ rate: '', fixed: '', a: '', b: '', waterFixed: '', sewage: '' });
   const [scopes, setScopes] = useState<{ electricity: FixedScope; water: FixedScope }>({ electricity: 'units', water: 'units' });
   const [taxEvery, setTaxEvery] = useState<1 | 2>(1);
@@ -113,15 +116,15 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
       };
     });
 
-    const meters: { kind: string; name: string; unit_index: number | null; opening: number | null }[] = [];
+    const meters: { kind: string; name: string; unit_index: number | null; opening: number | null; number: string }[] = [];
     for (const kind of KINDS) {
       const mode = layout[kind].mode;
       const label = t(`meters.default.${kind}`);
       if (mode === 'main_sub' || mode === 'shared') {
-        meters.push({ kind, name: `${label} – ${t('meters.building')}`, unit_index: null, opening: mainOpen[kind].trim() ? num(mainOpen[kind]) : null });
+        meters.push({ kind, name: `${label} – ${t('meters.building')}`, unit_index: null, opening: mainOpen[kind].trim() ? num(mainOpen[kind]) : null, number: mainNum[kind].trim() });
       }
       if (mode === 'main_sub' || mode === 'separate' || mode === 'direct') {
-        units.forEach((u, i) => meters.push({ kind, name: `${label} – ${u.name.trim()}`, unit_index: offset + i, opening: u.open[kind].trim() ? num(u.open[kind]) : null }));
+        units.forEach((u, i) => meters.push({ kind, name: `${label} – ${u.name.trim()}`, unit_index: offset + i, opening: u.open[kind].trim() ? num(u.open[kind]) : null, number: u.num[kind].trim() }));
       }
     }
 
@@ -153,6 +156,15 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
     if (err) {
       setError(err.message.includes('duplicate') ? t('onboarding.uniqueUnitNames') : friendlyError(err.message, t));
       return;
+    }
+    // the meter numbers (optional): saved on the meters the setup just created
+    const numbered = meters.filter((m) => m.number);
+    if (numbered.length > 0) {
+      const { data: made } = await supabase.from('meters').select('id,name,kind').eq('property_id', data as string);
+      for (const m of numbered) {
+        const row = ((made ?? []) as { id: string; name: string; kind: string }[]).find((x) => x.name === m.name && x.kind === m.kind);
+        if (row) await supabase.from('meters').update({ meter_number: m.number }).eq('id', row.id);
+      }
     }
     // the renters' phone numbers (optional): kept next to the e-mail so bills can open WhatsApp on the right number
     for (const u of units) {
@@ -312,10 +324,18 @@ export default function OnboardingPage({ orgId }: { orgId: string }) {
               {layout[k].mode === 'shared' &&
                 select(t('layout.splitLabel'), layout[k].split, [{ v: 'heads', text: t('layout.split.heads') }, { v: 'percent', text: t('layout.split.percent') }], (v) => setKind(k, { split: v }))}
               <p className="text-[13px] leading-relaxed text-muted">{t(`layout.hint.${layout[k].mode}`)}</p>
-              {usesMain(k) && field(`${t('onboarding.openingMain')} (${t(`meters.${k}`)})`, mainOpen[k], (v) => setMainOpen({ ...mainOpen, [k]: v }), { numeric: true })}
+              {usesMain(k) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {field(`${t('onboarding.openingMain')} (${t(`meters.${k}`)})`, mainOpen[k], (v) => setMainOpen({ ...mainOpen, [k]: v }), { numeric: true })}
+                  {field(`${t('meters.number')} – ${t('meters.building')}`, mainNum[k], (v) => setMainNum({ ...mainNum, [k]: v }))}
+                </div>
+              )}
               {usesUnitMeters(k) &&
                 units.map((u, i) => (
-                  <div key={i}>{field(`${t('onboarding.opening')} – ${u.name || t('onboarding.unitN', { n: i + 1 })} (${t(`meters.${k}`)})`, u.open[k], (v) => patchUnit(i, { open: { ...u.open, [k]: v } }), { numeric: true })}</div>
+                  <div key={i} className="grid grid-cols-2 gap-2">
+                    {field(`${t('onboarding.opening')} – ${u.name || t('onboarding.unitN', { n: i + 1 })} (${t(`meters.${k}`)})`, u.open[k], (v) => patchUnit(i, { open: { ...u.open, [k]: v } }), { numeric: true })}
+                    {field(`${t('meters.number')} – ${u.name || t('onboarding.unitN', { n: i + 1 })}`, u.num[k], (v) => patchUnit(i, { num: { ...u.num, [k]: v } }))}
+                  </div>
                 ))}
             </div>
           ))}

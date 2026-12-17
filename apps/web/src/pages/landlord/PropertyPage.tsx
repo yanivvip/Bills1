@@ -9,6 +9,7 @@ import { AddToggle, BackLink, card, input, useWriter } from './shared';
 interface UnitRow {
   id: string;
   name: string;
+  is_residual: boolean;
   contracts: { id: string; status: string; contract_renters: { email: string; full_name: string | null }[] }[];
 }
 interface PropertyInfo {
@@ -28,7 +29,7 @@ export default function PropertyPage({ orgId }: { orgId: string }) {
   const load = async () => {
     const [{ data: p }, { data: u }] = await Promise.all([
       supabase.from('properties').select('id,name,address').eq('id', propertyId!).maybeSingle(),
-      supabase.from('units').select('id,name,contracts(id,status,contract_renters(email,full_name))').eq('property_id', propertyId!).order('created_at'),
+      supabase.from('units').select('id,name,is_residual,contracts(id,status,contract_renters(email,full_name))').eq('property_id', propertyId!).order('created_at'),
     ]);
     setProperty(p);
     setUnits((u as unknown as UnitRow[]) ?? []);
@@ -62,7 +63,7 @@ export default function PropertyPage({ orgId }: { orgId: string }) {
             <span className="text-sm text-muted">
               {active
                 ? `${t('landlord.rentedBy')}: ${active.contract_renters.map((r) => r.full_name || r.email).join(', ')}`
-                : t('landlord.vacant')}
+                : u.is_residual ? t('landlord.ownerHome') : t('landlord.vacant')}
             </span>
           </Link>
         );

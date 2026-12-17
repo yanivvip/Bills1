@@ -127,7 +127,11 @@
     "noMeters": "No meters yet. Add them on a property page (main meters) or a unit page (unit meters).",
     "renterNoMeters": "No meters are set up for your unit yet. Please ask your landlord.",
     "date": "Reading date",
-    "allDone": "All readings for this month are in ✓"
+    "allDone": "All readings for this month are in ✓",
+    "aiReading": "Reading the number from the photo…",
+    "aiNone": "We could not read the number from the photo. You can type it.",
+    "aiFilled": "Number read from the photo: {{value}}. Check it matches the meter before saving.",
+    "aiDiffers": "The photo seems to show {{value}}, which differs from what was entered. Please check the meter again."
   },
   "home": {
     "welcome": "Welcome",

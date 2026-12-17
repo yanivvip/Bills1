@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoltIcon, CameraIcon, DropIcon } from '../../components/NavIcons';
+import { readMeterFromPhoto } from '../../lib/meterAi';
 import { compressImage, meterPhotoPath, meterPhotoUrl, uploadMeterPhoto } from '../../lib/photo';
 import { defaultReadDate, monthLabel, today } from '../../lib/period';
 import type { MeterRow, ReadingRow } from './useMonthlyReadings';
@@ -33,6 +34,8 @@ export default function ReadingInput({
   const [preview, setPreview] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState('');
   const [viewing, setViewing] = useState<string | null>(null);
+  // what the AI read from the photo: a suggestion only, checked by the person
+  const [ai, setAi] = useState<{ state: 'reading' | 'done' | 'none'; value?: number } | null>(null);
 
   // Follow the saved value when the month changes or data reloads.
   useEffect(() => {
@@ -43,6 +46,7 @@ export default function ReadingInput({
     setPhoto(null);
     setPreview(null);
     setPhotoError('');
+    setAi(null);
   }, [current?.id, current?.value, current?.read_on, period]);
 
   const entered = text.trim() === '' ? null : Number(text);
@@ -83,6 +87,16 @@ export default function ReadingInput({
       setPhoto(small);
       setPreview(URL.createObjectURL(small));
       setState('idle');
+      if (!locked) {
+        setAi({ state: 'reading' });
+        const value = await readMeterFromPhoto(small, meter.kind);
+        if (value === null) setAi({ state: 'none' });
+        else {
+          setAi({ state: 'done', value });
+          // an empty field is filled in; one the person already typed is only compared (below)
+          setText((cur) => (cur.trim() === '' ? String(value) : cur));
+        }
+      }
     } catch {
       setPhotoError(t('readings.photoFailed'));
     }
@@ -164,6 +178,15 @@ export default function ReadingInput({
         </button>
       )}
       {photoError && <p className="text-xs text-danger">{photoError}</p>}
+      {ai?.state === 'reading' && <p className="text-sm text-muted" role="status">{t('readings.aiReading')}</p>}
+      {ai?.state === 'none' && <p className="text-sm text-muted">{t('readings.aiNone')}</p>}
+      {ai?.state === 'done' && ai.value !== undefined && (
+        entered === ai.value ? (
+          <p className="rounded-lg bg-primary-soft px-3 py-2 text-sm text-primary-dark" role="status">{t('readings.aiFilled', { value: ai.value })}</p>
+        ) : (
+          <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn" role="status">{t('readings.aiDiffers', { value: ai.value })}</p>
+        )
+      )}
       {viewing && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/80 p-4" role="dialog" aria-modal="true" aria-label={t('readings.viewPhoto')}>
           <img src={viewing} alt={meter.name} className="max-h-[80dvh] max-w-full rounded-xl" />

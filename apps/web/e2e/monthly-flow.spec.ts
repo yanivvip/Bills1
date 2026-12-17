@@ -398,10 +398,16 @@ test('a photo of the meter is kept next to the reading and can be viewed', async
     new Uint8Array(await blob.arrayBuffer()).forEach((v) => (s += String.fromCharCode(v)));
     return btoa(s);
   });
+  // the AI reads the number off the photo (answered here by a stand-in): it fills the empty field, to be checked
+  await page.route('**/api/read-meter', (route) => route.fulfill({ json: { value: 1234 } }));
   await card.getByLabel(he.readings.photo).setInputFiles({ name: 'meter.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
   await expect(card.getByAltText(he.readings.photoTaken)).toBeVisible();
+  await expect(card.locator('input[type=number]')).toHaveValue('1234');
+  await expect(card.getByText(/נקרא מהתמונה: 1234/)).toBeVisible();
 
+  // typing something else brings a warning that the photo seems to show a different number
   await card.locator('input[type=number]').fill('1100');
+  await expect(card.getByText(/בתמונה נראה המספר 1234/)).toBeVisible();
   await card.getByRole('button', { name: he.common.save }).click();
   await expect(card.getByText(`✓ ${he.readings.submitted}`)).toBeVisible();
 

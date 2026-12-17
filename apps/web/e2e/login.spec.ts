@@ -47,3 +47,17 @@ test('terms and privacy pages open without signing in, in Hebrew and English', a
   await expect(page).toHaveURL(/\/privacy/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy policy');
 });
+
+test('going from the renter screen to sign-in shows the plain welcome, and each screen has its own address', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: he.auth.introInvited }).click();
+  await expect(page).toHaveURL(/\/join/);
+  await expect(page.getByRole('heading', { name: he.auth.invitedTitle })).toBeVisible();
+  await page.getByRole('button', { name: he.auth.toSignIn }).click();
+  await expect(page).toHaveURL(/\/signin/);
+  await expect(page.getByRole('heading', { name: he.auth.welcomeBack })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/join/);
+  await page.getByRole('button', { name: he.common.back }).click();
+  await expect(page).toHaveURL(/\/login/);
+});

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import LegalLinks from '../components/LegalLinks';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 
@@ -9,20 +9,27 @@ import { supabase } from '../lib/supabase';
 const inputClass =
   'h-[52px] w-full rounded-xl border border-line-strong bg-white px-4 text-base outline-none placeholder:text-faint focus:border-primary focus:ring-2 focus:ring-primary/40';
 
+// every screen has its own address (/login opening, /signin, /signup, /join); the key resets the form when the address changes
 export default function LoginPage() {
+  const { pathname } = useLocation();
+  return <LoginScreens key={pathname} />;
+}
+
+function LoginScreens() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { session } = useAuth();
   // Invitation links look like /login?mode=signup&email=renter@example.com
   const [params] = useSearchParams();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const linkInvite = params.get('mode') === 'signup';
-  const direct = pathname === '/signup' ? 'landlord' : pathname === '/join' ? 'renter' : null;
-  // the opening screen comes first, unless an invitation link already says who the visitor is
-  const [step, setStep] = useState<'intro' | 'form'>(linkInvite || direct ? 'form' : 'intro');
-  const [asRenter, setAsRenter] = useState(direct === 'renter');
-  const invited = linkInvite || asRenter;
-  const [mode, setMode] = useState<'signIn' | 'signUp'>(linkInvite || direct ? 'signUp' : 'signIn');
-  const [email, setEmail] = useState(params.get('email') ?? '');
+  const direct = pathname === '/signup' ? 'landlord' : pathname === '/join' ? 'renter' : pathname === '/signin' ? 'signIn' : null;
+  // the opening screen comes first, unless the address or an invitation link already says who the visitor is
+  const step: 'intro' | 'form' = linkInvite || direct ? 'form' : 'intro';
+  const asRenter = direct === 'renter';
+  const mode: 'signIn' | 'signUp' = direct === 'signIn' ? 'signIn' : linkInvite || direct ? 'signUp' : 'signIn';
+  const invited = mode === 'signUp' && (linkInvite || asRenter);
+  const [email, setEmail] = useState(params.get('email') ?? (state as { email?: string } | null)?.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,11 +72,7 @@ export default function LoginPage() {
   if (session) return <Navigate to="/" replace />;
 
   const signIn = mode === 'signIn';
-  const open = (m: 'signIn' | 'signUp', renter = false) => {
-    setMode(m);
-    setAsRenter(renter);
-    setStep('form');
-  };
+  const open = (m: 'signIn' | 'signUp', renter = false) => navigate(m === 'signIn' ? '/signin' : renter ? '/join' : '/signup', { state: { email } });
 
   if (step === 'intro')
     return (
@@ -119,7 +122,7 @@ export default function LoginPage() {
       <main className="relative mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-10">
         <header className="flex flex-col gap-5">
           {!linkInvite && (
-            <button type="button" onClick={() => { setStep('intro'); setError(null); setInfo(null); }} className="-mb-2 flex h-11 items-center gap-1 self-start text-[15px] text-ink-2">
+            <button type="button" onClick={() => navigate('/login')} className="-mb-2 flex h-11 items-center gap-1 self-start text-[15px] text-ink-2">
               <span className="inline-block rtl:rotate-180" aria-hidden="true">←</span> {t('common.back')}
             </button>
           )}
@@ -213,7 +216,7 @@ export default function LoginPage() {
           )}
         </form>
 
-        <button type="button" className="h-14 rounded-2xl border border-line-strong bg-white text-[17px] font-medium text-primary-dark" onClick={() => setMode(signIn ? 'signUp' : 'signIn')}>
+        <button type="button" className="h-14 rounded-2xl border border-line-strong bg-white text-[17px] font-medium text-primary-dark" onClick={() => open(signIn ? 'signUp' : 'signIn', asRenter)}>
           {signIn ? t('auth.toSignUp') : t('auth.toSignIn')}
         </button>
         <LegalLinks />

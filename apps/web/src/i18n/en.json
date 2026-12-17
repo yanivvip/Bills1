@@ -430,7 +430,10 @@
       "charge": "An extra charge added by the landlord: {{description}}."
     },
     "amountTooHigh": "The amount is higher than the balance ({{amount}})",
-    "creditConfirm": "A negative amount is a credit: it reduces the units' bills. Confirm the credit?"
+    "creditConfirm": "A negative amount is a credit: it reduces the units' bills. Confirm the credit?",
+    "reopenHasPayments": "This month cannot be reopened while payments are recorded in it. Delete the payments first (each has a Delete button), then reopen.",
+    "removePaymentTitle": "Delete this payment?",
+    "removePaymentBody": "The payment of {{amount}} from {{date}} will be deleted and the bill balance will go up accordingly."
   },
   "report": {
     "title": "Annual report",

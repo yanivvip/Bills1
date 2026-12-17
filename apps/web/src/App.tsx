@@ -269,6 +269,7 @@ export default function App() {
           <Route path="/reset" element={<ResetPasswordPage />} />
           <Route path="/terms" element={<LegalPage doc="terms" />} />
           <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/signin" element={<LoginPage />} />
           <Route path="/signup" element={<LoginPage />} />
           <Route path="/join" element={<LoginPage />} />
           <Route path="/version" element={<VersionPage />} />

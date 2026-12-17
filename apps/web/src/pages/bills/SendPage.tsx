@@ -48,8 +48,14 @@ export default function SendPage() {
           .select('full_name,email,phone')
           .eq('contract_id', d.contract_id)
           .order('created_at')
-          .then(({ data: rs }) => {
-            const list = (rs ?? []) as { full_name: string | null; email: string; phone: string | null }[];
+          .then(async ({ data: rs }) => {
+            let list = (rs ?? []) as { full_name: string | null; email: string; phone: string | null }[];
+            // the bill may belong to a contract that has since ended: then the unit's current renters are the ones to message
+            if (!list.some((r) => r.phone)) {
+              const { data: cs } = await supabase.from('contracts').select('contract_renters(full_name,email,phone)').eq('unit_id', d.unit_id).eq('status', 'active');
+              const current = ((cs ?? []) as unknown as { contract_renters: { full_name: string | null; email: string; phone: string | null }[] }[]).flatMap((c) => c.contract_renters);
+              if (current.some((r) => r.phone)) list = current;
+            }
             const withPhone = list.find((r) => r.phone) ?? list[0];
             setRenter(list.length ? { name: (withPhone?.full_name || withPhone?.email) ?? '', phone: list.find((r) => r.phone)?.phone ?? null } : null);
           });

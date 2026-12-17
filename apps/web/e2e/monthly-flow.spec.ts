@@ -175,6 +175,9 @@ test('the landlord sets tariffs, approves the month and marks it paid', async ({
   await page.getByRole('button', { name: he.bills.approve }).click();
   await page.getByRole('dialog').getByRole('button', { name: he.bills.approve }).click(); // the confirmation
   await expect(page.getByText(`✓ ${he.bills.approved}`)).toBeVisible();
+  // a refresh on the bills page must load it (once it stayed blank)
+  await page.reload();
+  await expect(page.getByText(`✓ ${he.bills.approved}`)).toBeVisible();
   // supplier reconciliation: billed to the renter 160 + 90 = 250, the supplier charged 300
   await page.getByLabel(`${he.bills.supplierAmount} ${he.meters.electricity}`).fill('300');
   await page.getByRole('button', { name: he.common.save }).first().click();
@@ -184,8 +187,15 @@ test('the landlord sets tariffs, approves the month and marks it paid', async ({
   await page.getByRole('button', { name: he.bills.markPaidAction }).click();
   await page.getByLabel(he.bills.paymentAmount, { exact: true }).fill('100');
   await page.getByRole('button', { name: he.bills.markPaid }).click();
-  await expect(page.getByText(he.bills.partlyPaid)).toBeVisible();
+  await expect(page.getByText(he.bills.partlyPaid, { exact: true })).toBeVisible();
   await expect(page.getByText(/325.50/)).toBeVisible(); // the remaining balance: 425.50 - 100
+  // reopening is refused in Hebrew while payments exist, and a payment is deleted only after confirming
+  await page.getByRole('button', { name: he.bills.reopen }).click();
+  await expect(page.getByText(he.bills.reopenHasPayments)).toBeVisible();
+  await page.getByRole('button', { name: he.bills.removePayment }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: he.common.cancel }).click();
+  await expect(page.getByText(he.bills.partlyPaid, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: he.bills.markPaid }).click();
   await expect(page.getByText(/שולם ב-/)).toBeVisible();
 

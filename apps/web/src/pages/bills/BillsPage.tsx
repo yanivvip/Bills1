@@ -15,6 +15,7 @@ import { Charges, SewageEntries } from './ChargesSection';
 import { reconcile, type BillLine } from '@bills/engine';
 import { useBilling, type PaymentRow, type StatementRow, type SupplierAmounts } from './useBilling';
 import DateCaption from '../../components/DateCaption';
+import { friendlyError } from '../../lib/errors';
 
 interface Prop {
   id: string;
@@ -46,6 +47,7 @@ export default function BillsPage({ orgId }: { orgId: string }) {
       });
   }, [contractIds]);
 
+  const [asking, setAsking] = useState<'approve' | 'reopen' | null>(null);
   if (!properties) return <p className="p-4">{t('common.loading')}</p>;
 
   const unitName = (id: string | null) => (id ? b.units.find((u) => u.id === id)?.name ?? '' : t('bills.mainMeters'));
@@ -55,12 +57,11 @@ export default function BillsPage({ orgId }: { orgId: string }) {
     setBusy(true);
     const { error } = await op;
     setBusy(false);
-    b.setError(error?.message ?? '');
+    b.setError(friendlyError(error?.message, t));
     if (!error) await b.reload();
     return !error;
   };
 
-  const [asking, setAsking] = useState<'approve' | 'reopen' | null>(null);
   const approve = async () => {
     setAsking(null);
     if (!b.result || !b.input || !propertyId) return;
@@ -123,7 +124,7 @@ export default function BillsPage({ orgId }: { orgId: string }) {
           <Link to="/reports" className="flex h-12 items-center justify-center gap-2 rounded-xl border border-line-strong bg-white text-[15px] font-medium text-primary-dark">
             {t('bills.downloadYearly')}
           </Link>
-          <button className="self-start text-sm text-muted underline" onClick={() => setAsking('reopen')}>
+          <button className="self-start text-sm text-muted underline" onClick={() => (b.payments.length > 0 ? b.setError(t('bills.reopenHasPayments')) : setAsking('reopen'))}>
             {t('bills.reopen')}
           </button>
         </>
@@ -199,6 +200,7 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
   const full = remaining <= 0;
   // a paid bill is folded to its total; the details open on request
   const [open, setOpen] = useState(!full);
+  const [removing, setRemoving] = useState<PaymentRow | null>(null);
   const shown = open || !full;
   return (
     <div className={card}>
@@ -228,6 +230,22 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
           </button>
         )}
       </div>
+      {removing && (
+        <ConfirmDialog
+          danger
+          title={t('bills.removePaymentTitle')}
+          confirmLabel={t('bills.removePayment')}
+          busy={busy}
+          onConfirm={() => {
+            const id = removing.id;
+            setRemoving(null);
+            void act(supabase.rpc('delete_payment', { p_payment: id }));
+          }}
+          onCancel={() => setRemoving(null)}
+        >
+          <p>{t('bills.removePaymentBody', { amount: money(removing.amount_agorot), date: formatDate(removing.paid_on) })}</p>
+        </ConfirmDialog>
+      )}
       {shown && <StatementView lines={s.lines} total={s.total_agorot} />}
       {shown && full && s.paid_on && (
         <p className="text-sm text-ink-2">
@@ -241,7 +259,7 @@ function StatementCard({ s, unit, renters, payments, busy, act }: { s: Statement
               <span>
                 <span dir="ltr">{money(p.amount_agorot)}</span> · {formatDate(p.paid_on)} · {t(`bills.method.${p.method}`)}
               </span>
-              <button disabled={busy} className="text-muted underline" onClick={() => void act(supabase.rpc('delete_payment', { p_payment: p.id }))}>
+              <button disabled={busy} className="text-muted underline" onClick={() => setRemoving(p)}>
                 {t('bills.removePayment')}
               </button>
             </li>

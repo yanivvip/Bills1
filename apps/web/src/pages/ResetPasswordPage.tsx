@@ -50,7 +50,7 @@ export default function ResetPasswordPage() {
         ) : (
           <div className="flex flex-col gap-4 rounded-[22px] border border-line bg-card p-5">
             <p className="text-sm text-ink-2">{t('auth.resetNoLink')}</p>
-            <Link to="/login" className="font-medium text-primary">{t('auth.signIn')}</Link>
+            <Link to="/signin" className="font-medium text-primary">{t('auth.signIn')}</Link>
           </div>
         )}
       </main>
